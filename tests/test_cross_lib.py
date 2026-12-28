@@ -451,7 +451,7 @@ def engine_defaults_differ_only_where_documented():
   differ = {n for n in shared if getattr(PdfEngine(), n) != getattr(DocEngine(), n)}
   assert differ == {"font_body", "font_head", "font_mono", "line_height", "keep_together",
     "math_fontset", "head_gap_top", "head_gap_bot", "hr_thick"}
-  assert not names(DocEngine) - names(PdfEngine) # docmarq reads no field pdfmarq lacks
+  assert names(DocEngine) - names(PdfEngine) <= {"emoji_dots"} # pdfmarq draws emoji in color
 
 def paper_styles_match():
   # Past the engine the paper fields agree, though pdfmarq alone draws the banner itself
