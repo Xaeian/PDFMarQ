@@ -5,7 +5,7 @@ Documentation-style PDFs: markdown content with a frontmatter banner around it.
 
 Page 1 gets the banner (id, version, status, dates, logo), later pages a compact one,
 every page a page number, and the end optional signing lines.
-The content itself is drawn by `pdfmarq.md`. Needs ``pip install pdfmarq[md]``.
+The content itself is drawn by `pdfmarq.md`. Needs `pip install pdfmarq[md]`.
 
 Example:
   >>> from pdfmarq.paper import md_to_pdf, lang_style

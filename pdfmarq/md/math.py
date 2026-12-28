@@ -89,8 +89,8 @@ def configure_math_fonts(
     font_dir: Root font directory (only used when `fontset` is a family name).
 
   Returns a `MathFontConfig` the renderer stores and applies before each math render.
-  Custom-font TTFs ARE registered with matplotlib at this point - a one-time global side-effect -
-  but the `rcParams` assignment happens lazily inside `MathFontConfig.apply()`.
+  The TTFs of a custom font are registered with matplotlib here, once for the whole process,
+  while `rcParams` are set by `MathFontConfig.apply`.
   """
   if not _HAS_MATPLOTLIB: return MathFontConfig(fontset="stixsans")
   if fontset in _PRESETS: return MathFontConfig(fontset=fontset)
@@ -209,8 +209,8 @@ def _preprocess_formula(formula:str) -> str:
   Line breaks collapse to spaces.
   Unsupported command spellings are swapped for accepted ones, see `_ALIASES`.
 
-  Only rewrites when the brace content is balanced - leaves malformed formulas untouched
-  so matplotlib's own error handling kicks in.
+  Only balanced braces are rewritten:
+  a malformed formula goes to matplotlib as it is, which reports the error itself.
   """
   # A `$$` block spans several source lines as often as not.
   # mathtext has no multi-line math and renders an expression holding a newline as literal source,
@@ -233,7 +233,7 @@ def _preprocess_formula(formula:str) -> str:
       elif formula[j] == "}": depth -= 1
       j += 1
     if depth != 0:
-      # Unbalanced - leave as-is
+      # An unbalanced brace stays as it is
       result.append(formula[i])
       i += 1
       continue
@@ -258,8 +258,8 @@ def pop_tag(formula:str) -> tuple[str, str|None]:
   r"""
   Split a `\tag{...}` out of a display formula.
 
-  Returns `(formula_without_tag, label)` - `label` is `(X1.1)` for `\tag`,
-  bare for `\tag*`, `None` when there is no tag.
+  Returns `(formula_without_tag, label)`:
+  `label` is `(X1.1)` for `\tag`, bare for `\tag*`, `None` when there is no tag.
   Neither engine typesets `\tag`;
   the renderer prints the label where the equation number goes.
   """
@@ -361,7 +361,7 @@ def render_math_svg_with_baseline(
     config.apply()
   formula = _preprocess_formula(formula)
   try:
-    # dpi pinned: the crop and the baseline are measured in inches,
+    # `dpi` is pinned: the crop and the baseline are measured in inches,
     # and a user `matplotlibrc` must not shift either.
     fig = Figure(figsize=(10, 2), dpi=72)
     fig.patch.set_alpha(0)

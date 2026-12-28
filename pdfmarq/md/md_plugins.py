@@ -1,9 +1,9 @@
 # pdfmarq/md/md_plugins.py
 
 """
-Custom markdown-it-py plugins for features not in mdit_py_plugins:
-- `sup_plugin` - superscript via `^text^`
-- `mark_plugin` - highlight via `==text==`
+Plugins of `markdown-it-py` for what `mdit_py_plugins` lacks:
+- `sup_plugin`: superscript, `^text^`
+- `mark_plugin`: highlight, `==text==`
 
 Both are delimiter-based inline rules adapted from the built-in
 `sub_plugin` pattern (which handles `~subscript~`).

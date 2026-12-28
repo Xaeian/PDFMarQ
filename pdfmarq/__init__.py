@@ -3,7 +3,7 @@
 """
 PDF generation with fluent API. Built on reportlab.
 
-Low-level drawing only - no markdown.
+Low-level drawing only, no markdown.
 For markdown documents install the `[md]` extra and import from a document package:
 
   pip install pdfmarq[md]
@@ -19,17 +19,15 @@ Example:
 
 #--------------------------------------------------------------------------- Metadata for auto-toml
 
-__version__ = "0.7.1"
+__version__ = "0.7.2"
 __repo__ = "Xaeian/PDFMarQ"
 __python__ = ">=3.10"
 __description__ = "PDF generation library with fluent API and optional markdown support"
 __author__ = "Xaeian"
 __keywords__ = ["pdf", "reportlab", "document", "generation", "markdown"]
 __dependencies__ = ["reportlab", "Pillow", "svglib"]
-# pip-name → import-name mapping for diagnostics.
-# `Pillow` is the pip package but the import is `from PIL import ...`;
-# without this hint users debugging a missing dep see `No module named 'PIL'`
-# and don't realize they need `pip install Pillow`.
+# Packages imported under another name than the one pip installs them by.
+# Without this hint a missing `Pillow` reads `No module named 'PIL'`.
 __import_names__ = {"Pillow": "PIL"}
 
 #--------------------------------------------------------------------------------------- Public API

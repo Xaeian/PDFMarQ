@@ -1,7 +1,7 @@
 # pdfmarq/fonts.py
 
 """
-Font management - registration, path resolution, metrics.
+Fonts: registration, path resolution, metrics.
 
 Every family loaded here is also handed to `svgfonts`,
 so SVG text can be set in the same type as the page around it.
@@ -51,8 +51,7 @@ class FontManager:
     return f"{family}-{mode}"
 
   def _resolve_path(self, family:str, mode:str) -> Path:
-    # Try subfolder named after family - both lowercase (web convention)
-    # and as-is (PascalCase, PascalCase mode).
+    # A folder named after the family, in lowercase as on the web, or as the family is written
     for sub in (family.lower(), family):
       path = self.font_dir / sub / f"{family}-{mode}.ttf"
       if path.exists(): return path
@@ -303,12 +302,12 @@ class GlyphWarning(RuntimeWarning):
 # IBM Plex Sans has Ω only at U+2126 (Ohm sign), not U+03A9 (Greek capital Omega),
 # which is what most editors emit.
 _LOOK_ALIKES: dict[int, int] = {
-  0x03A9: 0x2126, 0x2126: 0x03A9,  # Greek Omega ↔ Ohm sign
-  0x03BC: 0x00B5, 0x00B5: 0x03BC,  # Greek mu ↔ micro sign
-  0x0394: 0x2206, 0x2206: 0x0394,  # Greek Delta ↔ Increment
-  0x03A3: 0x2211, 0x2211: 0x03A3,  # Greek Sigma ↔ N-ary summation
-  0x03A0: 0x220F, 0x220F: 0x03A0,  # Greek Pi ↔ N-ary product
-  0x2212: 0x002D,                  # Minus sign → hyphen-minus
+  0x03A9: 0x2126, 0x2126: 0x03A9,  # omega ↔ ohm sign
+  0x03BC: 0x00B5, 0x00B5: 0x03BC,  # mu ↔ micro sign
+  0x0394: 0x2206, 0x2206: 0x0394,  # delta ↔ increment
+  0x03A3: 0x2211, 0x2211: 0x03A3,  # sigma ↔ n-ary summation
+  0x03A0: 0x220F, 0x220F: 0x03A0,  # pi ↔ n-ary product
+  0x2212: 0x002D,                  # minus sign → hyphen-minus
 }
 
 # (font, character) → whether it draws, keyed on the font as registered,
@@ -346,8 +345,8 @@ def _has_glyph(font, char:str) -> bool:
     if cmap is not None:
       _covered[key] = ord(char) in cmap
     else:
-      # reportlab has no public check of what a core-14 font covers:
-      # `unicode2T1` hands back the font's private `_notdef` box for a character none draws
+      # No public check of reportlab tells what a core-14 font covers:
+      # `unicode2T1` hands back the font's private `_notdef` box for a character none draws.
       runs = unicode2T1(char, [font, *font.substitutionFonts])
       _covered[key] = runs != [(font._notdefFont, font._notdefChar)]
   return _covered[key]

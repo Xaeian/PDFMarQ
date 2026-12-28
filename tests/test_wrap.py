@@ -57,14 +57,14 @@ def joined():
     def followed(w) -> bool: # `tail` on the same baseline, within 8pt after `w`
       return any(v[4].startswith(tail) and abs(v[3] - w[3]) < 1.5 and 0 <= v[0] - w[2] < 8
         for v in ws)
-    # a head without its tail in the same word must have the tail right beside it
+    # A head without its tail in the same word must have the tail right beside it
     return bool(heads) and all(m.group(1) or followed(w) for w, m in heads)
   return check
 
 #-------------------------------------------------------------------------------------------- Words
 
 def word_spanning_segments_moves_whole(measure, wrap):
-  # `**PP**-1`: "PP" fits after "word", "-1" would not - the line must not break between them
+  # `**PP**-1`: "PP" fits after "word" and "-1" does not, yet no line breaks between them
   segs = [RichSegment("word "), RichSegment("PP", bold=True), RichSegment("-1")]
   assert wrap(segs, measure("word PP")) == ["word", "PP-1"]
 
@@ -76,7 +76,7 @@ def extent_min_covers_word_across_segments(pdf, measure, wrap):
   assert wrap(segs, widest * MM_TO_PT) == ["PP-1", "x"]
 
 def word_at_exact_width_survives_rounding(measure, wrap):
-  # a column sized to its widest word comes back through mm→pt a hair narrower
+  # A column sized to its widest word comes back through mm→pt a hair narrower
   assert wrap([RichSegment("PP-1")], measure("PP-1") - 1e-9) == ["PP-1"]
 
 def oversized_word_still_breaks(wrap):
@@ -94,7 +94,7 @@ def delimiter_opening_a_chunk_stays_with_it(measure):
 #-------------------------------------------------------------------------------------- Code indent
 
 def indented_code_fills_its_line(pdf, wrap):
-  # the word fits a line alone but not after the indent: no blank line, the indent stays
+  # The word fits a line alone but not after the indent: no blank line, the indent stays
   code = ["        ", "self"] + [f".part{i}" for i in range(12)]
   segs = [RichSegment(text, family="Courier") for text in code]
   width = pdf._metrics.text_width("x" * 85, "Courier", "Regular", 11)
@@ -102,7 +102,7 @@ def indented_code_fills_its_line(pdf, wrap):
   assert len(lines) == 2 and lines[0].startswith("        self")
 
 def a_bound_pair_wider_than_the_column_opens_no_line_with_a_space(wrap):
-  # its space falls at the line end, where wrapping drops it, so the next line starts on a word
+  # Its space falls at the line end, where wrapping drops it, so the next line starts on a word
   text = "a hippopotamus, a thunderstorm, a constellation and a kaleidoscope"
   seg = RichSegment(text, bind_single_letters="a")
   for width in range(9, 33):
@@ -110,7 +110,7 @@ def a_bound_pair_wider_than_the_column_opens_no_line_with_a_space(wrap):
     assert not any(line.startswith(" ") for line in lines), width
 
 def code_wider_than_a_line_fills_the_line_it_starts_on(pdf, wrap):
-  # it breaks between its segments where it stands: a fresh line would not hold it either
+  # It breaks between its segments where it stands: a fresh line would not hold it either
   url = "https://example.com/" + "path/" * 12
   code = ["response", " = ", "session", ".", "get", '("', url, '")']
   segs = [RichSegment(text, family="Courier") for text in code]
@@ -149,13 +149,13 @@ def right_aligned_code_column_stays_in_table(tmp_path):
   assert pdf_glyphs_past(path, right) == []
 
 def aligned_line_counts_run_padding(pdf):
-  # centre and right alignment offset the line by this width
+  # Centre and right alignment offset the line by this width
   seg = RichSegment("code", family="Courier", bg_color=CODE_BG)
   line = _wrap(_tokenize([seg], pdf._metrics), 500, pdf._metrics).lines[0]
   assert _line_width_pt(line) > line[0].width_pt
 
 def repeated_drawing_is_its_own_run(pdf):
-  # two emoji side by side share one cached drawing, yet each must be drawn
+  # Two emoji side by side share one cached drawing, yet each must be drawn
   d = Drawing(10, 10)
   segs = [RichSegment("", math_drawing=d, math_width_pt=10) for _ in range(2)]
   line = _wrap(_tokenize(segs, pdf._metrics), 500, pdf._metrics).lines[0]
@@ -173,7 +173,7 @@ def short_code_cell_stays_whole(tmp_path, joined, cell):
 
 @needs_pymupdf
 def long_url_does_not_squeeze_other_columns(tmp_path, joined):
-  # column minimums overflow the page: only the URL columns may give way
+  # Column minimums overflow the page: only the URL columns may give way
   path = tmp_path / "urls.pdf"
   url = "https://example.com/very/long/path/to/some/resource/file.pdf"
   with pytest.warns(RuntimeWarning, match="words break inside its cells"):
@@ -198,14 +198,14 @@ def box_fit_breaks_oversized_word_and_wraps_the_rest():
   assert "".join(lines).replace(" ", "") == text.replace(" ", "")
 
 def box_fit_keeps_a_word_that_nearly_fits():
-  # a column a hair narrower than its header must not strand the last letter on a line of its own
+  # A column a hair narrower than its header must not strand the last letter on a line of its own
   metrics = TextMetrics(FontManager())
   width = metrics.text_width("Quantity", "Helvetica", "Bold", 11) * 0.98
   fit = metrics.box_fit("Quantity", width, mode="Bold", size=11)
   assert fit.text == "Quantity" and fit.overflow
 
 def box_fit_survives_a_box_narrower_than_its_padding():
-  # a column narrower than its cell padding leaves a negative width, and a cell may be empty
+  # A column narrower than its cell padding leaves a negative width, and a cell may be empty
   metrics = TextMetrics(FontManager())
   assert metrics.box_fit("", -5).text == ""
   assert metrics.box_fit("a  b", -5).overflow

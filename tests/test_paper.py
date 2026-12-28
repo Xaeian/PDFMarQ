@@ -47,7 +47,7 @@ def lang_style_layers_engine_and_document_labels():
   assert (style.page_number_label, style.callout_label_note) == ("Seite", "Hinweis")
 
 def every_language_is_complete():
-  # each preset language brings its own words to every table, and a number format for merge
+  # Each preset language brings its own words to every table, and a number format for merge
   pytest.importorskip("jinja2")
   from pdfmarq.md import LANG_PRESETS
   from pdfmarq.legal import lang_style as legal_style
@@ -187,7 +187,7 @@ def banner_prints_id_and_version_as_written(tmp_path):
   ("# Report ![logo](x.png)", "Report", False),
 ])
 def repeated_title_drops_only_when_nothing_else_goes_with_it(tmp_path, heading, title, dropped):
-  # parsed by the engine, with its math and footnote plugins
+  # Parsed by the engine, with its math and footnote plugins
   from pdfmarq.paper.render import _skip_matching_h1
   tokens = MarkdownRenderer(PDF(str(tmp_path / "t.pdf"))).parse(heading + "\n\nBody.\n")
   assert (len(_skip_matching_h1(tokens, title)) < len(tokens)) == dropped

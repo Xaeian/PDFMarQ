@@ -14,7 +14,7 @@ try:
 except ImportError: # the twin ships separately, and `needs_twin` skips what needs it
   doc_parse = DocDSL = md_to_docx = None
 
-# both parsers when the twin is here, ours alone when it is not
+# Both parsers when the twin is here, ours alone when it is not
 PARSERS = [pdf_parse] + ([doc_parse] if doc_parse else [])
 
 #-------------------------------------------------------------------------------------- Pure parser
@@ -29,7 +29,7 @@ class TestParser:
     assert parser(None).is_dsl is False
 
   def caption_title_no_equals_silent(self, parser):
-    # title without any `=` token is treated as opaque description
+    # Title without any `=` token is treated as opaque description
     with warnings.catch_warnings(record=True) as w:
       warnings.simplefilter("always")
       d = parser("Just a description")
@@ -110,7 +110,7 @@ class TestParser:
 
 @needs_twin
 def parsers_produce_same_field_set():
-  # both libs share field names so a parsed DSL is interchangeable shape
+  # Both libs share field names so a parsed DSL is interchangeable shape
   from dataclasses import fields
   pf = {f.name for f in fields(PdfDSL())}
   df = {f.name for f in fields(DocDSL())}
@@ -182,7 +182,7 @@ def dsl_align_applied_in_docx(tmp_path, make_img):
   assert image_paras[0].alignment == 2
 
 def caption_only_title_renders_without_warnings(tmp_path, make_img):
-  # a plain-text title is a caption: no parser warning
+  # A plain-text title is a caption: no parser warning
   make_img()
   src = '![a](img.png "An informative caption")'
   path = tmp_path / "caption.pdf"
@@ -194,7 +194,7 @@ def caption_only_title_renders_without_warnings(tmp_path, make_img):
   assert_valid_pdf(path)
 
 def scale_priority_over_other_keys(tmp_path, make_img):
-  # with `scale` given, `w`, `h` and `max_*` are ignored, and the output renders fine
+  # With `scale` given, `w`, `h` and `max_*` are ignored, and the output renders fine
   make_img()
   src = '![a](img.png "scale=0.5 w=999 max_h=999")'
   path = tmp_path / "prio.pdf"
@@ -216,7 +216,7 @@ def block_widths(monkeypatch):
   return seen
 
 def images_in_one_paragraph_share_the_width(tmp_path, make_img, block_widths):
-  # two images on consecutive lines are one paragraph, so they are figures, not icons
+  # Two images on consecutive lines are one paragraph, so they are figures, not icons
   make_img("a.png", (1200, 800))
   make_img("b.png", (1200, 800))
   md_to_pdf("![](a.png)\n![](b.png)", str(tmp_path / "row.pdf"), base_dir=str(tmp_path))
@@ -240,7 +240,7 @@ def images_wrap_into_a_balanced_grid(tmp_path, make_img, block_widths):
   assert eight[0] > seven[0], f"wrapped, not shrunk: {eight[0]} vs {seven[0]}"
 
 def a_missing_file_stacks_the_row(tmp_path, make_img, block_widths):
-  # the broken one prints a placeholder, the good ones still get drawn
+  # The broken one prints a placeholder, the good ones still get drawn
   make_img("a.png", (1200, 800))
   make_img("b.png", (1200, 800))
   md_to_pdf("![](a.png)\n![](nope.png)\n![](b.png)",
@@ -256,7 +256,7 @@ def image_with_text_stays_inline(tmp_path, make_img, block_widths):
 #------------------------------------------------------------------------------------- Block sizing
 
 def info(nat_w=100.0, nat_h=50.0, dpi=96, **kw):
-  """`ImageInfo` without touching the disk - sizing rules are pure."""
+  """`ImageInfo` without a file, as sizing needs none."""
   return PdfInfo(src="x.png", is_svg=False, nat_w_mm=nat_w, nat_h_mm=nat_h, dpi=dpi, **kw)
 info.__test__ = False
 
@@ -266,7 +266,7 @@ def raster_spends_surplus_dpi_on_width():
   assert w == pytest.approx(170) and h == pytest.approx(113.3, abs=0.5)
 
 def raster_without_surplus_dpi_keeps_natural_size():
-  # a 96px icon has nothing to spend - blowing it up would only blur it
+  # A 96px icon has nothing to spend: blowing it up would only blur it
   w, h = pdf_size_block(info(25.4, 12.7), 170, 120)
   assert (w, h) == pytest.approx((25.4, 12.7))
 
@@ -288,7 +288,7 @@ def block_height_capped_by_max_h():
   assert h == pytest.approx(120) and w == pytest.approx(60)
 
 def svg_fills_width_but_respects_max_h():
-  # a tall SVG answers to the height cap like any other figure
+  # A tall SVG answers to the height cap like any other figure
   svg = PdfInfo(src="x.svg", is_svg=True, nat_w_mm=10, nat_h_mm=40, dsl_max_h_mm=30)
   w, h = pdf_size_block(svg, 170, 0)
   assert h == pytest.approx(30) and w == pytest.approx(7.5)

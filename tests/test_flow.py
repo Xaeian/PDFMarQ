@@ -107,7 +107,7 @@ def marker_never_alone_at_column_bottom(columns, word):
 
 @needs_pymupdf
 def justified_paragraph_is_measured_as_drawn(tmp_path):
-  # four words a line only with tightened spaces: 4 lines justified, 6 ragged, room for 5
+  # Four words a line only with tightened spaces: 4 lines justified, 6 ragged, room for 5
   path = str(tmp_path / "tight.pdf")
   pdf = PDF(path)
   style = MarkdownStyle(justify=True)
@@ -258,7 +258,7 @@ def first_indent_takes_room_on_the_first_line_but_never_stands_alone(tmp_path):
   width = pdf.metrics.text_width("Startmark endmark", "Helvetica", "Regular", 11) / MM_TO_PT + 1
   assert len(wrap_line_heights(pdf, RichText(two, width))) == 1
   assert len(wrap_line_heights(pdf, RichText(two, width, indent_mm=5))) == 2
-  # a word that fits the line but not behind the indent starts it at the margin
+  # A word that fits the line but not behind the indent starts it at the margin
   one = [RichSegment("Startmark", family="Helvetica", size=11)]
   assert len(wrap_line_heights(pdf, RichText(one, 60, indent_mm=59))) == 1
 
@@ -281,7 +281,7 @@ def table_rules_draw_the_lines_they_name(tmp_path, rules, double, verticals, row
 
 @needs_pymupdf
 def a_double_rule_leaves_the_rows_their_padding(tmp_path):
-  # its second line stands outside the rows, so text keeps the gaps a single rule leaves it
+  # Its second line stands outside the rows, so text keeps the gaps a single rule leaves it
   import pymupdf
   def gaps(double:bool) -> tuple[float, float]:
     path = str(tmp_path / f"double{double}.pdf")
@@ -438,7 +438,7 @@ def code_keeps_its_spaces_unstretched(tmp_path):
   assert b[0] - a[2] == pytest.approx(space, abs=0.05) # a code space keeps its width
 
 def flow_rich_ends_where_no_frame_follows():
-  # in `frame()` and in parallel columns `next_frame()` stays put: the text runs past the foot
+  # In `frame()` and in parallel columns `next_frame()` stays put: the text runs past the foot
   import io, threading, warnings
   from pdfmarq.md import MarkdownRenderer, MarkdownStyle
   failed = []
@@ -466,7 +466,7 @@ def flow_rich_ends_where_no_frame_follows():
   assert not failed
 
 def flow_rich_moves_a_text_once_where_a_page_header_takes_the_top():
-  # three lines with room for two go whole to page 2, below the header, not two there and one on 3
+  # Three lines with room for two go whole to page 2, below the header, not two there and one on 3
   import io
   pdf = PDF(io.BytesIO())
   pdf.on_new_page(lambda page, number: page.cursor(0, 30))

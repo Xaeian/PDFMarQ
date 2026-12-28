@@ -8,7 +8,7 @@ import pdfmarq.md.markdown as engine
 from pdfmarq import PDF, MM_TO_PT, lowest_fit
 from pdfmarq.paper import md_to_pdf as paper_md_to_pdf
 from pdfmarq.graphics import image_aspect
-from pdfmarq.legal import md_to_pdf, LegalStyle, lang_style
+from pdfmarq.legal import md_to_pdf, md_into, LegalStyle, lang_style
 from pdfmarq.legal.header import _title_segments
 from pdfmarq.md import MarkdownRenderer, MarkdownStyle, first_section
 from conftest import (MARGIN, needs_pymupdf, pdf_page_words, pdf_pages, pdf_faces, pdf_images,
@@ -32,12 +32,12 @@ SECTION = ("Sectionmark text that runs long enough to fill a few lines of a narr
   "and shows how the columns share the page between them. ")
 CONTRACT = "---\ntitle: Service contract\n---\n\nPreamble naming the parties.\n\n" + "\n\n".join(
   f"## §{i}. Clause {i}\n\n" + SECTION * 3 for i in range(1, 9))
-# fits one page in two columns with the signing lines below, at the default style
+# Fits one page in two columns with the signing lines below, at the default style
 SHORT_CONTRACT = "---\ntitle: Service contract\n---\n\nPreamble naming the parties.\n\n" \
   + "\n\n".join(f"## §{i}. Clause {i}\n\n" + SECTION * 2 for i in range(1, 7))
 PARTIES = ("Firstparty named at enough length to run past the middle of the page and wrap "
   "more than once beside a logo standing at its side. ") * 2
-# a preamble beside the logo `logo.png`, then a clause below it
+# A preamble beside the logo `logo.png`, then a clause below it
 SIDE = f"---\ntitle: Service contract\nlogo: logo.png\n---\n\n{PARTIES}\n\nSecondparty.\n\n" \
   "## §1. Subject\n\n" + SECTION * 2
 HALF_PT = 105 * MM_TO_PT # middle of an A4 page
@@ -112,7 +112,7 @@ def preset_names_the_end_in_its_language():
 
 def preset_hyphenates_in_its_language():
   assert (lang_style("pl").hyphenate, lang_style("en").hyphenate) == ("pl", "en")
-  # no language named, no patterns guessed
+  # No language named, no patterns guessed
   assert LegalStyle().hyphenate is None and lang_style("xx").hyphenate is None
 
 def each_style_gets_its_own_preset():
@@ -242,7 +242,7 @@ def small_capitals_are_drawn(tmp_path, small_caps_font):
   md_to_pdf("---\ntitle: Aab\n---\n\nText.\n", path, font_dir=small_caps_font,
     style=LegalStyle(title_caps=True, title_size=20, header_font="TestSC", head_mode="Regular"))
   title = [c for c in pdf_chars(path) if c[0] in "AB"][:3]
-  # copied out as capitals, advancing by the widths of `A`, then of `a.sc`
+  # Copied out as capitals, advancing by the widths of `A`, then of `a.sc`
   assert [c[0] for c in title] == ["A", "A", "B"]
   advances = [title[1][1] - title[0][1], title[2][1] - title[1][1]]
   assert advances == pytest.approx([14, 12], abs=0.05)
@@ -346,7 +346,7 @@ def without_sections_everything_flows_in_columns(render):
 
 @needs_pymupdf
 def callout_keeps_its_title_in_columns(render, word):
-  # balancing measures the clauses off the page first, so drawing must not depend on that
+  # Balancing measures the clauses off the page first, so drawing must not depend on that
   md = "Preamble.\n\n## §1. Clause\n\n> [!IMPORTANT]\n> Read this.\n"
   assert word(pdf_page_words(render(md, columns=2))[0], "Important")
 
@@ -408,3 +408,33 @@ def a_section_held_whole_splits_to_balance_the_last_page(render, monkeypatch):
 def a_closing_page_break_without_signatures_opens_no_page(tmp_path):
   pdf = md_to_pdf("## One\n\nA clause.\n\n<!-- pagebreak -->\n", str(tmp_path / "end.pdf"))
   assert pdf.page_num == 1 # nothing but the footer would stand on it
+
+#------------------------------------------------------------------------------------------ md_into
+
+@needs_pymupdf
+def md_into_writes_after_a_cover(tmp_path):
+  path = str(tmp_path / "cover.pdf")
+  pdf = PDF(path)
+  pdf.font("Helvetica", 20).text("Coverword")
+  pdf.new_page()
+  md_into(pdf, "---\ntitle: Notice\n---\n\n## One\n\nBodyword here.\n\n<!-- pagebreak -->\n")
+  pdf.font("Helvetica", 12).text("Afterword") # past the closing break, which stays
+  pdf.save()
+  pages = [[w[4] for w in page] for page in pdf_page_words(path)]
+  assert "Coverword" in pages[0] and {"Notice", "Bodyword"} <= set(pages[1])
+  assert "Afterword" in pages[2]
+  assert ("1/3" in pages[0], "2/3" in pages[1]) == (True, True) # the cover counts
+
+#------------------------------------------------------------------------------- Heading over table
+
+@needs_pymupdf
+def a_heading_goes_on_with_a_table_whose_first_rows_miss_the_page(tmp_path):
+  tall = "<br>".join(f"line {n}" for n in range(14))
+  filler = "\n\n".join("Fill " + "word " * 60 for _ in range(7))
+  md = f"## One\n\n{filler}\n\n### Heading\n\n| A | B |\n| --- | --- |\n| Rowone | {tall} |\n" \
+    "| Rowtwo | b |\n"
+  path = str(tmp_path / "table.pdf")
+  md_to_pdf(md, path)
+  pages = [[w[4] for w in page] for page in pdf_page_words(path)]
+  head = next(n for n, words in enumerate(pages) if "Heading" in words)
+  assert "Rowone" in pages[head] and "Rowtwo" in pages[head]

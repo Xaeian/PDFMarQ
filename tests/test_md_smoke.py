@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from conftest import (assert_valid_pdf, needs_pymupdf, pdf_pages, pdf_spans, pdf_text,
   pdf_words)
-from pdfmarq import GlyphWarning
+from pdfmarq import PDF, GlyphWarning
+from pdfmarq.md import MarkdownRenderer
 from pdfmarq.paper import md_to_pdf, PaperStyle, lang_style
 from pdfmarq.constants import A4
 
@@ -54,7 +55,7 @@ def md_internal_anchor_link_guards_against_dangling_target(tmp_path):
   assert_valid_pdf(path)
 
 def md_long_doc_renders_multipage(tmp_path):
-  # force multi-page render: exercises NumberedCanvas replay + page chrome
+  # Force multi-page render: exercises NumberedCanvas replay + page chrome
   path = tmp_path / "long.pdf"
   lorem = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. " * 6
   src = "# Long\n\n" + "\n\n".join([lorem] * 30)
@@ -72,8 +73,8 @@ def md_custom_style_applies(tmp_path):
   (None, None), ("Bibliografia", "Bibliografia"), (True, "Literatura"),
 ], ids=["rule", "own word", "language word"])
 def md_footnote_label_titles_the_bibliography(tmp_path, label, title):
-  # a rule by default, or a title: the style's own word, or its language's with `True`,
-  # which starts no page of its own: a page break is the author's, put where it is wanted
+  # A rule by default, or a title: the style's own word, or its language's with `True`.
+  # It starts no page of its own: a page break is the author's, put where it is wanted.
   path = str(tmp_path / "fn.pdf")
   style = lang_style("pl", footnote_label=label)
   md_to_pdf("Body[^1].\n\n[^1]: footnote text.", path, style=style)
@@ -87,7 +88,7 @@ def md_footnote_label_titles_the_bibliography(tmp_path, label, title):
   ("Body[^1].\n\n### Bibliografia\n\n[^1]: footnote text.", "Bibliografia"),
 ], ids=["language word", "own heading"])
 def md_paper_titles_the_bibliography_unasked(tmp_path, src, title):
-  # a paper titles its footnotes in its language, unless it ends with a heading of its own
+  # A paper titles its footnotes in its language, unless it ends with a heading of its own
   path = str(tmp_path / "fn.pdf")
   md_to_pdf(src, path, style=lang_style("pl"))
   words = pdf_text(path).split()
@@ -95,7 +96,7 @@ def md_paper_titles_the_bibliography_unasked(tmp_path, src, title):
 
 @needs_pymupdf
 def md_paper_bibliography_title_sits_where_an_authors_would(tmp_path):
-  # the title a paper adds is drawn as an author's `## Literatura` is, at the same height
+  # The title a paper adds is drawn as an author's `## Literatura` is, at the same height
   tops = []
   for name, heading in (("auto", ""), ("authored", "## Literatura\n\n")):
     path = str(tmp_path / f"{name}.pdf")
@@ -104,7 +105,7 @@ def md_paper_bibliography_title_sits_where_an_authors_would(tmp_path):
   assert tops[0] == tops[1]
 
 def md_only_a_paper_titles_the_bibliography_unasked():
-  # the bare engine and an act keep the thin rule over their footnotes
+  # The bare engine and an act keep the thin rule over their footnotes
   from pdfmarq.md import MarkdownStyle
   from pdfmarq.legal import LegalStyle
   assert MarkdownStyle().footnote_label is None
@@ -112,15 +113,14 @@ def md_only_a_paper_titles_the_bibliography_unasked():
   assert PaperStyle().footnote_label is True
 
 def md_page_landscape_flips_page(tmp_path):
-  # orientation comes from `page=`, never from the document
+  # Orientation comes from `page=`, never from the document
   path = tmp_path / "landscape.pdf"
   pdf = md_to_pdf("# Wide content", str(path), page=A4.landscape())
   assert pdf.page_width > pdf.page_height
   assert_valid_pdf(path)
 
 def md_base_dir_resolves_relative_image(tmp_path):
-  # real image one dir over;
-  # `base_dir=` finds it without a chdir
+  # A real image one folder over, which `base_dir=` finds without a `chdir`
   from PIL import Image
   img_dir = tmp_path / "assets"
   img_dir.mkdir()
@@ -131,8 +131,8 @@ def md_base_dir_resolves_relative_image(tmp_path):
   assert_valid_pdf(path)
 
 def md_two_renderers_keep_independent_fontsets(tmp_path):
-  # each renderer keeps its own `MathFontConfig` and applies it just before rendering,
-  # so renderers never clobber each other through the global `mathtext.fontset`
+  # Each renderer keeps its own `MathFontConfig` and applies it just before rendering,
+  # so renderers never clobber each other through the global `mathtext.fontset`.
   src = "$x^2 + 1$"
   md_to_pdf(src, str(tmp_path / "stix.pdf"), style=PaperStyle(math_fontset="stix"))
   md_to_pdf(src, str(tmp_path / "cm.pdf"), style=PaperStyle(math_fontset="cm"))
@@ -173,6 +173,15 @@ def inline_code_keeps_its_backslashes():
   src = r"tekst `\( kod \)` dalej"
   assert norm(src) == src
 
+def a_formula_in_a_quote_sheds_the_marks_of_its_lines(tmp_path):
+  pytest.importorskip("mdit_py_plugins", minversion="0.7") # as the extra asks
+  renderer = MarkdownRenderer(PDF(str(tmp_path / "q.pdf")))
+  def formula(md): return [t.content.split() for t in renderer.parse(md) if t.type == "math_block"]
+  assert formula("> $$\n> a > b\n> $$\n") == [["a", ">", "b"]]
+  assert formula("> > $$\n> > a\n> > > b\n> > $$\n") == [["a", ">", "b"]] # its own `>` stays
+  assert formula("- > $$\n  > a\n  > $$\n") == [["a"]]
+  assert formula("$$\na\n> b\n$$\n") == [["a", ">", "b"]] # no quote, no marks
+
 def tagged_block_renders_with_its_own_label(tmp_path):
   # `\tag{...}` must never reach the engine:
   # MathJax draws it as a giant glyph across the page, mathtext falls back to a code block
@@ -187,7 +196,7 @@ def tagged_block_renders_with_its_own_label(tmp_path):
   assert "(1)" not in text, "auto number printed alongside an explicit tag"
 
 def math_with_no_engine_says_so(tmp_path, monkeypatch):
-  # no MathJax and no matplotlib: formulas stay as code, and a warning names the package
+  # No MathJax and no matplotlib: formulas stay as code, and a warning names the package
   import pdfmarq.md.math as math, pdfmarq.md.mathjax as mathjax
   from pdfmarq.warn import reset_warnings
   monkeypatch.setattr(math, "_HAS_MATPLOTLIB", False)
@@ -197,12 +206,12 @@ def math_with_no_engine_says_so(tmp_path, monkeypatch):
   with pytest.warns(RuntimeWarning, match="pip install matplotlib") as caught:
     md_to_pdf("$$\nE = mc^2\n$$\n\nInline $x^2$ too.\n", str(path))
   assert_valid_pdf(path)
-  # the warning points at the line that asked for the document, not into the library
+  # The warning points at the line that asked for the document, not into the library
   assert {Path(w.filename).name for w in caught if "matplotlib" in str(w.message)} == {
     Path(__file__).name}
 
 def emoji_missing_warns_only_for_a_shortcode(monkeypatch):
-  # a text with no `:name:` outside code has no use for the package, so it stays quiet
+  # A text with no `:name:` outside code has no use for the package, so it stays quiet
   import sys
   from pdfmarq.md.md_preprocess import PreprocessMixin
   from pdfmarq.warn import reset_warnings
@@ -216,7 +225,7 @@ def emoji_missing_warns_only_for_a_shortcode(monkeypatch):
     assert PreprocessMixin._emojize_outside_code("Done :smile:\n") == "Done :smile:\n"
 
 def mermaid_block_reaches_its_renderer(tmp_path):
-  # with no mmdc and the network off the diagram stays a code block, which still has to draw
+  # With no mmdc and the network off the diagram stays a code block, which still has to draw
   path = tmp_path / "mermaid.pdf"
   md_to_pdf("```mermaid\nflowchart LR\n  A --> B\n```\n", str(path),
     style=PaperStyle(mermaid_remote=False))
@@ -250,7 +259,7 @@ def missing_glyph_warns_once_at_the_calling_line(tmp_path):
   assert Path(glyphs[0].filename).name == Path(__file__).name
 
 def fonts_are_read_once_per_process(tmp_path, monkeypatch):
-  # a series of documents would otherwise parse every face again for each one
+  # A series of documents would otherwise parse every face again for each one
   import pdfmarq.fonts as fonts
   read = []
   real = fonts.TTFont

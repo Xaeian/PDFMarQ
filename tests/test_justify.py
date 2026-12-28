@@ -117,7 +117,7 @@ def justified_line_tightens_to_take_a_word(tight):
 def tightened_line_ends_at_the_edge(lines_of, tight):
   lines = lines_of([RichSegment(PHRASE)], width=tight)
   assert len(lines) == 1
-  # the last line too, since it took its word by tightening
+  # The last line too, since it took its word by tightening
   assert lines[0][-1][2] == pytest.approx(LEFT_PT + tight * MM_TO_PT, abs=0.5)
 
 #------------------------------------------------------------------------------------------ Spacing
@@ -128,7 +128,7 @@ def spaces_resize_in_proportion():
     _Word("two", wide, 20, False), _Word(" ", wide, 4, True), _Word("three", narrow, 30, False)]
   assert _justify_ratio(line, 12) == pytest.approx(2) # 6pt of spaces, each three times as wide
   assert _justify_ratio(line[:1], 8) == 0
-  # the most tightening `_wrap` counts on: no space gives more than its share
+  # The most tightening `_wrap` counts on: no space gives more than its share
   ratio = _justify_ratio(line, -6 * (1 - _JUSTIFY_SHRINK))
   spaced = [_spaced_width(w, ratio) for w in line if w.is_space]
   assert spaced == pytest.approx([2 * _JUSTIFY_SHRINK, 4 * _JUSTIFY_SHRINK])
@@ -140,7 +140,7 @@ def code_spaces_never_stretch():
 
 #-------------------------------------------------------------------------------------- Hyphenation
 
-@pytest.mark.filterwarnings("ignore::pdfmarq.GlyphWarning") # Helvetica metrics, its boxes aside
+@pytest.mark.filterwarnings("ignore::pdfmarq.GlyphWarning") # metrics of Helvetica, its boxes aside
 def words_split_at_hyphenation_points(broken):
   pytest.importorskip("pyphen")
   lines = broken([RichSegment(POLISH, hyphenate="pl")])
@@ -161,7 +161,7 @@ def words_stay_whole_without_a_language(broken):
   assert not any(line.endswith("-") for line in broken([RichSegment(POLISH)]))
 
 def a_long_word_no_head_of_which_fits_splits_on_the_next_line(broken):
-  # a one-letter word bound to it goes along, and no piece is cut without a hyphen
+  # A one-letter word bound to it goes along, and no piece is cut without a hyphen
   pytest.importorskip("pyphen")
   word = "konstantynopolitanczykowianeczka"
   for text in (f"A second paragraph: {word}", f"A second paragraph: a {word}"):
@@ -231,7 +231,7 @@ ARTICLES = ("We bought a car and a boat, so I said a word to a friend of a frien
   "who had a plan for a trip to a lake where I saw a bird. ") * 3
 
 def single_letters_keep_to_the_next_word(broken):
-  # at some widths a line ends with `a`, and bound to the word after it none does
+  # At some widths a line ends with `a`, and bound to the word after it none does
   def ends_on_a(segment:RichSegment) -> bool:
     lines = [line for width in range(30, 90, 4) for line in broken([segment], width)[:-1]]
     return any(line.split()[-1] == "a" for line in lines if line.strip())
@@ -255,7 +255,7 @@ def binds_keeps_a_letter_of_the_language_and_a_number_to_its_unit():
 
 @needs_pymupdf
 def a_unit_keeps_one_plain_space_from_its_number(lines_of):
-  # justifying stretches the other spaces of a line, never the one before a unit
+  # Justifying stretches the other spaces of a line, never the one before a unit
   text = "The loss falls by 15 % at 5 V while the board draws 50 mA from a small cell. " * 3
   lines = lines_of([RichSegment(text, bind_single_letters="aiouwz")], width=35)
   pairs = [(a, b) for line in lines[:-1] for a, b in zip(line, line[1:])]
@@ -264,16 +264,16 @@ def a_unit_keeps_one_plain_space_from_its_number(lines_of):
   assert units and max(units) - min(units) < 0.1 and max(others) > max(units) + 1
 
 def a_number_never_ends_a_line_before_its_unit(broken):
-  # nor does the unit pull the word after it along, which would part it from its number
+  # Nor does the unit pull the word after it along, which would part it from its number
   text = "The board takes 5 V z port and 50 W at most, then 10 mA z cable. " * 3
   segment = RichSegment(text, bind_single_letters="aiouwz")
   for width in range(25, 70, 3):
     rows = [line.split() for line in broken([segment], width)]
     assert not any(row[-1] in ("5", "50", "10", "z") for row in rows[:-1]), width
 
-@pytest.mark.filterwarnings("ignore::pdfmarq.GlyphWarning") # Helvetica metrics, its boxes aside
+@pytest.mark.filterwarnings("ignore::pdfmarq.GlyphWarning") # metrics of Helvetica, its boxes aside
 def binding_changes_only_lines_a_letter_would_end(broken):
-  # elsewhere the lines stay as they were, a hyphenated word after the letter included
+  # Elsewhere the lines stay as they were, a hyphenated word after the letter included
   pytest.importorskip("pyphen")
   for width in range(30, 90, 2):
     free = broken([RichSegment(POLISH, hyphenate="pl")], width)
@@ -283,7 +283,7 @@ def binding_changes_only_lines_a_letter_would_end(broken):
 
 @needs_pymupdf
 def markdown_binds_single_letters(tmp_path, line_ends):
-  # paragraphs follow the style, and copy out with their plain spaces
+  # Paragraphs follow the style, and copy out with their plain spaces
   def ends(bind:bool) -> list[str]:
     def write(path:str):
       render_md(path, ARTICLES, MarkdownStyle(bind_single_letters="a" if bind else ""))

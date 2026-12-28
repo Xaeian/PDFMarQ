@@ -84,7 +84,7 @@ class TableBuilder:
     font_size:float = 11,
   ) -> TableData:
     """
-    Prepare table data for rendering. Pure - does not mutate builder state.
+    Prepare table data for rendering, the builder left as it was.
 
     Uses `style.font_size` when set;
     otherwise the `font_size` argument.

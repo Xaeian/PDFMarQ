@@ -1,6 +1,6 @@
 # pdfmarq/graphics.py
 
-"""Graphics primitives - shapes, images, SVG."""
+"""Shapes, images and SVG."""
 import os
 from contextlib import contextmanager
 from reportlab.lib.utils import ImageReader

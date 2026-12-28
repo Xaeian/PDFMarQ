@@ -1,6 +1,6 @@
 # pdfmarq/core.py
 
-"""Core PDF class - main facade for document generation."""
+"""`PDF`, the class every document is drawn through."""
 import random, warnings
 from contextlib import contextmanager
 from dataclasses import replace
@@ -45,11 +45,11 @@ class NumberedCanvas(canvas.Canvas):
   def __init__(self, *args, **kwargs):
     super().__init__(*args, **kwargs)
     self._saved_pages: list[dict] = []
-    # Set by PDF.save() before iterating - list of (pdf, callback) pairs.
-    # Each callback receives (pdf, page_num, total_pages).
+    # Set by `PDF.save` before it goes over the pages.
+    # Each callback receives `(pdf, page_num, total_pages)`.
     self._pdf_ref = None
     self._final_page_callbacks: list[Callable] = []
-    # (page, canvas method name, key, kwargs) - replayed in `save()`.
+    # `(page, canvas method name, key, kwargs)`, replayed in `save`
     self._deferred_bookmarks: list[tuple[int, str, str, dict]] = []
     self._replaying = False
 
@@ -75,8 +75,8 @@ class NumberedCanvas(canvas.Canvas):
 
   def save(self):
     """Replay buffered pages, running final-page callbacks with known total."""
-    # Buffer any pending content from the last page
-    # (caller may not have called `showPage` on the final page - matches `Canvas.save()` behavior).
+    # What the last page still holds goes in too, as in `Canvas.save`:
+    # the caller may not have closed that page with `showPage`.
     if self._code:
       self.showPage()
     total = len(self._saved_pages)
@@ -122,9 +122,9 @@ class PDF:
   def __init__(
     self,
     path:str,
-    width:float = Defaults.PAGE_WIDTH,
-    height:float = Defaults.PAGE_HEIGHT,
-    margin:float|tuple = Defaults.MARGIN,
+    width:float|None = None,
+    height:float|None = None,
+    margin:float|tuple|None = None,
     unit:str = Defaults.UNIT,
     font_dir:str = "./fonts",
     debug:bool = False,
@@ -133,6 +133,8 @@ class PDF:
     two_sided:bool = False,
   ):
     """
+    `unit` is that of the lengths given, here and in every call after.
+    Those left out keep their mm: the page is A4 with margins of `Defaults.MARGIN`.
     `gutter` is a binding margin, added to the left one: PDF has no native gutter.
     `two_sided` prints on both sides of the sheet: an even page mirrors the margins,
     so the left one and the gutter stay at the bound edge, its right.
@@ -143,12 +145,13 @@ class PDF:
     self.debug = debug
     self.unit = unit
     # Page setup
+    if margin is None: margin = Defaults.MARGIN / to_mm(1, unit)
     top, right, bot, left = parse_margin(margin)
     self._gutter = to_mm(gutter, unit) # `margin()` adds it again whenever it moves the margins
     left += gutter
     self._page = PageGeometry(
-      width=to_mm(width, unit),
-      height=to_mm(height, unit),
+      width=self._mm(width, Defaults.PAGE_WIDTH),
+      height=self._mm(height, Defaults.PAGE_HEIGHT),
       margin_top=to_mm(top, unit),
       margin_right=to_mm(right, unit),
       margin_bot=to_mm(bot, unit),
@@ -163,8 +166,7 @@ class PDF:
     self._flow_top = 0.0 # mm where the text of this page began, under what `on_new_page` set
     self._headroom = 0.0 # mm a new page leaves empty above its text, see `headroom`
     self._watchers: list[tuple] = [] # `(enter, leave)` pairs `frames()` holds while its block runs
-    # Canvas - `NumberedCanvas` buffers pages
-    # so deferred footer (with total page count) can be drawn at `save()` time.
+    # `NumberedCanvas` holds the pages back until `save`, when a footer can tell their number
     self._canvas = NumberedCanvas(path)
     self._canvas._pdf_ref = self
     self._canvas.setPageSize((self._page.width * mm, self._page.height * mm))
@@ -184,6 +186,10 @@ class PDF:
     self._new_page_callbacks: list[Callable] = [] # after showPage + cursor reset
     self._page_top_callbacks: list[Callable] = [] # after those, under where the text begins
     self._opening = False # a new page runs its callbacks, so it cannot turn until they are done
+
+  def _mm(self, value:float|None, default:float) -> float:
+    """`value`, in the unit of this document, as mm, or `default` mm where it is left out."""
+    return default if value is None else to_mm(value, self.unit)
 
   #-------------------------------------------------------------------------------- Context manager
 
@@ -323,7 +329,7 @@ class PDF:
   def c(self):
     """
     Direct reportlab `Canvas` access for advanced operations not exposed by the fluent API.
-    Use sparingly - bypasses cursor / page tracking.
+    Use sparingly: what it draws bypasses the cursor and the page tracking.
     """
     return self._canvas
 
@@ -431,12 +437,12 @@ class PDF:
   def columns(
     self,
     count:int,
-    gap:float = 8,
+    gap:float|None = None,
     flow:bool = True,
     height:float|list|tuple|None = None,
   ) -> "PDF":
     """
-    Lay out what follows in `count` columns, starting at the current height.
+    Lay out what follows in `count` columns, `gap` or 8mm apart, starting at the current height.
 
     Each column is a narrower page: content width, margins and `y` all refer to it.
     Flowing columns fill left to right as `next_frame()` moves on.
@@ -461,7 +467,7 @@ class PDF:
     caps = caps or [None]
     self._end_columns()
     if count == 1: return self
-    self._open(Columns(count, to_mm(gap, self.unit), flow, self._cursor.y, caps[0],
+    self._open(Columns(count, self._mm(gap, 8), flow, self._cursor.y, caps[0],
       later=caps[1:]))
     return self
 
@@ -709,7 +715,7 @@ class PDF:
     return self
 
   def enter(self, height:float|None=None) -> "PDF":
-    """New line - reset x, advance y."""
+    """New line: `x` starts over, `y` moves down."""
     h = to_mm(height, self.unit) if height is not None else None
     self._cursor.enter(h)
     return self
@@ -771,7 +777,7 @@ class PDF:
     width_pt = width_mm * mm if width_mm else 0
     height_pt = height_mm * mm if height_mm else 0
     padding_pt = padding_mm * mm
-    # measured first, since the position depends on the width
+    # Measured first, since the position depends on the width
     if width_pt:
       fit = self._metrics.box_fit(
         content, width_pt - 2 * padding_pt, height_pt,
@@ -1171,7 +1177,7 @@ class PDF:
 
   def save(self) -> "PDF":
     """
-    Render and save PDF. Idempotent - a second call is a no-op.
+    Render and save the PDF. A second call does nothing.
 
     Keeps `pdf.save()` inside a `with` block legal: `__exit__` saves too,
     and reportlab's canvas can only be saved once.

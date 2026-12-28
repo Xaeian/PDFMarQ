@@ -65,7 +65,7 @@ class MarkdownStyle:
   # 11→10, 12→11, 14→12, ...
   table_size: float|None = None
 
-  # Colors (rgb 0-1) - GitHub light theme
+  # Colors of GitHub's light theme, RGB 0-1
   body_color: tuple = (0.09, 0.11, 0.13) # #1f2328
   head_color: tuple = (0.09, 0.11, 0.13)
   muted_color: tuple = (0.40, 0.44, 0.50)
@@ -78,16 +78,16 @@ class MarkdownStyle:
   hr_color: tuple = (0.82, 0.84, 0.87)
   table_header_bg: tuple|None = (0.96, 0.97, 0.98) # `None` leaves the header row unshaded
   table_border: tuple = (0.82, 0.84, 0.87)
-  table_zebra_bg: tuple = (0.985, 0.99, 0.995) # very subtle - lighter than header_bg
+  table_zebra_bg: tuple = (0.985, 0.99, 0.995) # lighter than `table_header_bg`
   # `==text==` highlight background.
   # Accepts either an RGB tuple or a named highlight color matching Word:
   # `yellow` / `green` / `cyan` / `magenta` / `blue` / `red` / `grey`.
   mark_bg: tuple|str = "yellow"
 
-  # Spacing (mm) - tightened for GitHub feel
+  # Spacing, about as tight as on GitHub
   line_height: float = 1.4 # ratio of font size
   para_gap: float = 3 # mm between paragraphs
-  # mm the first line of a body paragraph starts in, as books and journals set text.
+  # Indent in mm of the first line of a body paragraph, as books and journals set text.
   # A paragraph of a list, a quote or a footnote keeps flush,
   # and so does one opening in lowercase under a formula, going on with its sentence.
   first_indent: float = 0
@@ -95,28 +95,28 @@ class MarkdownStyle:
   head_gap_bot: float = 1.5 # mm below headings
   list_indent: float = 6 # mm per list level
   list_gap: float = 0.5 # mm between items (tight)
-  bullet_radius: float = 0.7 # mm - solid disc for bullets
-  code_block_pad: float = 3  # mm inside code blocks
-  code_block_gap: float = 3  # mm after code blocks
-  code_block_radius: float = 2 # mm corner radius (GitHub: 6pt ≈ 2.1mm)
-  syntax_theme: str = "default" # pygments style name for highlighting
-  # Image sizing rules - see `size_block`, `size_inline` and `size_cell` for the full algorithm
-  image_max_h: float = 120 # mm - cap image height (block + table cells)
+  bullet_radius: float = 0.7 # mm, of a solid disc
+  code_block_pad: float = 3 # mm inside code blocks
+  code_block_gap: float = 3 # mm after code blocks
+  code_block_radius: float = 2 # mm, GitHub's 6pt
+  syntax_theme: str = "default" # name of a pygments style
+  # Image sizes, applied by `size_block`, `size_inline` and `size_cell`
+  image_max_h: float = 120 # mm, cap on the height of an image
   image_dpi: int = 96 # fallback DPI for rasters without metadata
   image_min_dpi: int = 150 # block raster fills page width down to this, 0 = always
-  inline_image_max_h: float = 5.5 # mm - cap inline icons, at `body_size`
-  cell_image_max_w: float = 60 # mm - absolute cap on col_max
-  cell_image_scale: float = 0.5 # render image cells at this fraction of natural
+  inline_image_max_h: float = 5.5 # mm, cap on an inline icon at `body_size`
+  cell_image_max_w: float = 60 # mm, cap on the width of an image cell's column
+  cell_image_scale: float = 0.5 # an image cell renders at this share of its natural size
   cell_image_balance_bias: float = 0.7 # target image_h = text_h × bias (<1 = smaller image)
-  svg_block_fill_width: bool = True # SVG block images fill page width
-  quote_pad: float = 5 # mm left indent
-  quote_border_w: float = 1 # mm thickness of left bar
-  hr_thick: float = 0.3 # pt line width
+  svg_block_fill_width: bool = True # an SVG block image fills the page width
+  quote_pad: float = 5 # mm the text is set in
+  quote_border_w: float = 1 # mm, the bar at the left
+  hr_thick: float = 0.3 # pt
   underline_thick: float = 0.3 # pt
-  table_pad: float = 1.5  # mm extra vertical padding inside cells
-  table_h_pad: float = 2  # mm horizontal cell padding
-  table_border_thick: float = 0.3 # pt - table line thickness
-  table_header_thick: float = 0.5 # pt - thicker line under header row
+  table_pad: float = 1.5 # mm above and under the text of a cell
+  table_h_pad: float = 2 # mm at each side of it
+  table_border_thick: float = 0.3 # pt
+  table_header_thick: float = 0.5 # pt, the rule under the header row
 
   # Mermaid diagrams (```mermaid fenced blocks).
   # Rendered via local `mmdc` CLI (Node.js) when available,
@@ -139,15 +139,14 @@ class MarkdownStyle:
   # Presets: `"stix"`, `"stixsans"`, `"cm"`, `"dejavusans"`, `"dejavuserif"`.
   # A family name follows the standard `fonts/<Family>/<Family>-<Mode>.ttf` convention:
   # the loader registers Regular/Italic/Bold from that folder.
-  # Default is `"stixsans"` - sans-serif with real italic and full unicode math symbols,
-  # bundled with matplotlib (no setup).
+  # The default is a sans serif with a real italic and all math symbols, bundled with matplotlib.
   math_fontset: str = "stixsans"
   # Which renderer draws the formulas.
   # `auto` prefers MathJax (all of LaTeX math, New Computer Modern glyphs)
   # when Node and its packages are installed.
   # Otherwise it falls back to matplotlib mathtext, which needs no Node but understands a subset.
   # `mathtext` pins the fallback, `mathjax` refuses it.
-  # `math_fontset` applies to mathtext only - MathJax brings its own font.
+  # `math_fontset` applies to mathtext only, MathJax brings its own font.
   math_engine: str = "auto"
   # Typeface MathJax sets formulas in, from the font packages it ships.
   # Serif: `newcm` _(New Computer Modern, the modern LaTeX look)_,
@@ -227,7 +226,7 @@ class MarkdownStyle:
   #   relative `file.md` → `{link_root}/{link_base}/file.md`
   link_root: str|None = None
   link_base: str = ""
-  # h1 defaults to extra top spacing, not a hard page break.
+  # `False` gives an h1 extra room above it, not a page of its own
   h1_page_break: bool = False
 
   def line_mm(self, size:float) -> float:

@@ -82,7 +82,7 @@ def rows_never_cross_the_page_bottom(render):
   bottom = (297 - 20) * MM_TO_PT + 1
   footer = re.compile(r"Page|\d+/\d+")
   assert all(w[3] <= bottom for page in pages for w in page if not footer.fullmatch(w[4]))
-  # a heading row keeps the row after it on its page
+  # A heading row keeps the row after it on its page
   page_of = {w[4]: n for n, page in enumerate(pages) for w in page}
   assert all(page_of[f"Head{i}"] == page_of[f"Text{i}"] for i in range(14))
 

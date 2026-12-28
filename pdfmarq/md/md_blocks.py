@@ -89,7 +89,7 @@ def _fit_math_width(drawing, max_w_pt:float, formula:str) -> None:
 
   Centring a drawing wider than the column yields a negative offset,
   which puts both ends of the formula outside the page.
-  Scaling keeps all of it on paper, and the warning says it happened -
+  Scaling keeps all of it on paper, and the warning says it happened:
   a long formula reads better split across two `$$` blocks than shrunk.
   """
   if drawing.width <= max_w_pt or drawing.width <= 0: return
@@ -126,7 +126,7 @@ class BlocksMixin:
     """
     s = self.style
     size = self._heading_size(level)
-    # h1 page-break is unconditional here:
+    # Every h1 breaks the page here:
     # a frontmatter title is drawn by the document package, never through this path.
     if level == 1 and s.h1_page_break:
       self.pdf.page_break()
@@ -258,7 +258,7 @@ class BlocksMixin:
     page_h = self.pdf.content_height
     room = page_h - self.pdf.y
     if para_h > room:
-      # flowing text splits once its head fits here and as many lines are left for the next frame
+      # Flowing text splits once its head fits here and as many lines are left for the next frame
       head = flow_head(line_h)
       flows = not self._keeps_whole and len(head) < len(line_h) and sum(head) <= room
       if para_h > page_h or flows:
@@ -267,7 +267,7 @@ class BlocksMixin:
         flow_rich(self.pdf, text, x, min_lines=1 if self._keeps_whole else FLOW_MIN_LINES)
         self.pdf.cursor(x, self.pdf.y + spacing)
         return
-      # Fits a frame, just not what is left of this one - keep it whole.
+      # It fits a frame, just not what is left of this one, so it stays whole
       self.pdf.next_frame()
       if para_h > self.pdf.content_height - self.pdf.y: # blocks waiting there took its top
         flow_rich(self.pdf, text, x, min_lines=1 if self._keeps_whole else FLOW_MIN_LINES)
@@ -397,7 +397,7 @@ class BlocksMixin:
         src_drawing = load_svg(src)
         if src_drawing is None or src_drawing.width <= 0 or src_drawing.height <= 0: return None
         sx = h_pt / src_drawing.height
-        # Aspect-preserving - for SVGs, width derived from svglib's intrinsic ratio
+        # An SVG keeps the aspect svglib read from it
         target_w_pt = src_drawing.width * sx
         src_drawing.transform = (sx, 0, 0, sx, 0, 0)
         d = Drawing(target_w_pt, h_pt)
@@ -569,7 +569,7 @@ class BlocksMixin:
         text=tag or f"({self._eq_counter})", family=s.font_body, mode=s.body_mode,
         size=s.body_size, color=s.body_color,
       )
-      # its line centred on the formula, as a line centres its letters
+      # The number's line is centred on the formula, as a line centres its letters
       num_y = self.pdf.y + (h_mm - s.line_mm(s.body_size)) / 2
       side = Align.LEFT if s.math_number_left else Align.RIGHT
       number = RichText([num_seg], content_w_mm, side, s.line_height)

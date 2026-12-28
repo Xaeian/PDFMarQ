@@ -8,16 +8,14 @@ run in its sandbox, and values print as written.
 `fill` takes one record, a mapping.
 `merge` takes a list of them and checks all before it returns any.
 The caller reads the data, from CSV, JSON or anything else.
-The filled text goes to a document package, as `pdfmarq.legal`. Needs ``pip install pdfmarq[md]``.
+The filled text goes to a document package, as `pdfmarq.legal`. Needs `pip install pdfmarq[md]`.
 
 Example:
   >>> import csv
-  >>> from pdfmarq.legal import md_to_pdf, lang_style
   >>> from pdfmarq.merge import fill, merge
-  >>> md_to_pdf(fill(template, {"name": "Anna", "surname": "Nowak"}), "one.pdf")
+  >>> text = fill(template, {"name": "Anna", "surname": "Nowak"})
   >>> rows = list(csv.DictReader(open("people.csv", encoding="utf-8-sig"), delimiter=";"))
-  >>> for doc in merge(template, rows, name="{{ surname }}"):
-  ...   md_to_pdf(doc.text, f"out/{doc.name}.pdf", style=lang_style("pl"))
+  >>> texts = {doc.name: doc.text for doc in merge(template, rows, name="{{ surname }}")}
 """
 
 __extras__ = ("md", ["Jinja2>=3.1.6"])

@@ -1,3 +1,5 @@
+# example.py
+
 """
 Render a markdown file to PDF via `pdfmarq`, then compress with Ghostscript.
 
@@ -6,7 +8,7 @@ Usage:
 
 Showcases:
   - language preset
-  - custom TTF fonts loaded from `./fonts/`
+  - custom TTF fonts loaded from `./fonts/`, put there first as `Family/Family-Mode.ttf`
   - `link_root` for cross-document references in the rendered PDF
   - `base_dir` so relative image paths in the markdown resolve correctly
   - YAML frontmatter → page-1 banner (content only, chrome comes from `style`)
@@ -29,7 +31,7 @@ COMPRESS = "/printer" # /screen | /ebook | /printer | /prepress | None
 def render(in_path:str) -> str:
   """Convert markdown at `in_path` to a sibling `.pdf`. Returns output path."""
   in_path = PATH.resolve(in_path, read=False)
-  if not PATH.is_file(in_path):
+  if not FILE.exists(in_path):
     p.err(f"input not found | {c.RED}{in_path}{c.END}")
     sys.exit(1)
   here = PATH.dirname(PATH.resolve(__file__))

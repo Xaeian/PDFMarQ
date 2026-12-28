@@ -133,7 +133,7 @@ class InlineMixin:
         color=base.color,
         math_drawing=d,
         math_width_pt=float(d.width),
-        # Emoji center ↔ cap-center alignment (drawing_bottom = baseline - 0.24*size)
+        # Centres the emoji on the capitals beside it
         math_baseline_from_bottom_pt=base.size * 0.24,
       )
     def make_text_with_emoji(text):
@@ -179,8 +179,7 @@ class InlineMixin:
         # Size/color come from `base`, not from the body style:
         # the same markdown appears in table cells (smaller `cell_size`)
         # and in headings (much larger),
-        # and the drawing is rasterized at this size - it cannot be rescaled afterwards.
-        # Mirrors `make()`.
+        # and the drawing is rasterized at this size, never to be rescaled.
         math_size = base.size
         math_color = s.link_color if in_link else base.color
         from .math import render_math_svg_with_baseline # loads matplotlib, so not on import
@@ -305,7 +304,7 @@ class InlineMixin:
       if target in self._known_slugs: return None, self._anchors + target
       return None, None
     if href.startswith(self._EXTERNAL_SCHEMAS): return href, None
-    # Local link - only clickable if link_root is configured
+    # A local link is clickable only with `link_root` set
     root = self.style.link_root
     if not root: return None, None
     root = root.rstrip("/")
@@ -321,7 +320,7 @@ def _make_checkbox(fontsize_pt:float, checked:bool, fg:tuple, accent:tuple):
   """
   Draw a GitHub-style task-list checkbox as a vector reportlab `Drawing`.
 
-  Font-independent - uses primitive shapes only (no glyph lookup).
+  Made of plain shapes, so it needs no glyph of a font.
   Box size is roughly cap-height.
   Checked state shows a filled accent-colored square with a white checkmark inside.
   The checkmark is two strokes forming a `√`.
@@ -335,7 +334,7 @@ def _make_checkbox(fontsize_pt:float, checked:bool, fg:tuple, accent:tuple):
     box = Rect(0, 0, s, s, rx=s * 0.18, ry=s * 0.18,
       fillColor=accent_c, strokeColor=accent_c, strokeWidth=0)
     d.add(box)
-    # White checkmark - two-segment polyline forming a √
+    # White checkmark, a polyline of two segments
     check = PolyLine(
       [s * 0.22, s * 0.50,
        s * 0.42, s * 0.28,

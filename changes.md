@@ -1,5 +1,12 @@
 # Changes `pdfmarq`
 
+## `0.7.2` Cover, tables
+
+- `legal.md_into` writes a letter or contract after your own pages, such as a cover
+- Fix: a heading no longer stays alone at the foot of a page when the table under it moves on
+- Fix: a formula over several lines in a quote no longer shows the `>` marks of its lines
+- Fix: the page stays A4 under any `unit=`
+
 ## `0.7.1` Columns & floats
 
 - Two columns in any document, the last page balanced, `<!-- group wide -->` across the page

@@ -10,8 +10,8 @@ def _as_rgba(color:tuple) -> tuple[float, float, float, float]:
   """
   Normalize RGB 3-tuple to RGBA 4-tuple (alpha=1). Pass-through for 4-tuples.
 
-  `Style.color` is canonically 4-tuple - `PDF.color()` writes 4-tuples,
-  so normalizing here keeps the shape consistent throughout the pipeline.
+  `Style.color` is a 4-tuple, as `PDF.color` writes it,
+  so normalizing here keeps one shape everywhere.
   """
   if len(color) == 3: return (color[0], color[1], color[2], 1.0)
   if len(color) == 4: return tuple(color) # type: ignore[return-value]
@@ -128,7 +128,7 @@ class TableStyle:
 #------------------------------------------------------------------------------------------ Presets
 
 class _Preset:
-  """Descriptor returning a fresh `Style` on each access - prevents shared mutation."""
+  """Descriptor giving a fresh `Style` on each access, so nobody changes a shared one."""
   def __init__(self, **kwargs):
     self._kwargs = kwargs
   def __get__(self, obj, objtype=None) -> Style:

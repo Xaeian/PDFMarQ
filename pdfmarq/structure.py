@@ -1,6 +1,6 @@
 # pdfmarq/structure.py
 
-"""Document structure - bookmarks, TOC, metadata, hyperlinks."""
+"""Bookmarks, contents, metadata and hyperlinks."""
 from dataclasses import dataclass, field
 from reportlab.lib.units import mm as RL_MM
 
@@ -66,7 +66,7 @@ class BookmarkManager:
 
   Call order: `apply_page` during each page render,
   then `apply_outline` once before `canvas.save()`.
-  Order matters - anchors must exist before the outline references them.
+  The order matters: anchors must exist before the outline references them.
   """
   def __init__(self):
     self._bookmarks: list[Bookmark] = []

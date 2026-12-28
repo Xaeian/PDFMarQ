@@ -20,7 +20,7 @@ class EstimateMixin:
   to avoid widowed headings. Mixed into `MarkdownRenderer`.
   """
   def _estimate_next_block(self, tokens:list[Token], start:int) -> float:
-    """Estimate minimum height (mm) of next block - used by heading lookahead."""
+    """Least height in mm the next block needs, for the heading before it."""
     if start >= len(tokens): return 0
     s = self.style
     body_line_mm = s.line_mm(s.body_size)
@@ -52,7 +52,11 @@ class EstimateMixin:
     if ttype == "table_open":
       end = self._find_close(tokens, start, "table_open", "table_close")
       n_rows = sum(1 for j in range(start, end) if tokens[j].type == "tr_open")
-      return min(n_rows, 5) * 8
+      # A table begins only with its header and first rows in the frame, tall rows too:
+      # short of that room it moves on and would leave its heading behind.
+      # docmarq has no twin of this: Word keeps a heading with the table under it by itself
+      lead = min(self._table_lead(tokens, start), self.pdf.content_height * 0.9)
+      return max(min(n_rows, 5) * 8, lead)
     if ttype in ("fence", "code_block"):
       parts = (t.info or "").strip().split(maxsplit=1)
       lang = parts[0] if parts else ""

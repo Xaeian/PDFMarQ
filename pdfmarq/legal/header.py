@@ -101,7 +101,7 @@ def draw_header(
     recipient.append([_seg(style, f"{style.ref_label}: "), _seg(style, ref, style.bold_mode)])
   title = _title_segments(pdf, style, lines_of(fm.get("title")))
   box = _logo_box(style, logo) if logo else None
-  # beside a lone title only, kept clear on both sides so the title stays centred
+  # Beside a lone title only, kept clear on both sides so the title stays centred
   clear = box[0] + _SIDE_GAP_MM if box else 0
   beside_title = bool(beside and box and title and style.logo_align != "C"
     and not (sender or stamp or recipient)

@@ -1,12 +1,12 @@
 # `pdfmarq.md`
 
-Markdown engine: markdown content drawn into the current frame of a `PDF`.
+Markdown engine: content drawn into the current frame of a `PDF`.
 Requires `pip install pdfmarq[md]`.
 
 The engine draws content only.
-The page around it (banner, header, footer, signing lines) belongs to a document package:
+The page around it (banner, header, footer, signing lines) belongs to document packages:
 
-- [`pdfmarq.paper`](../paper/readme.md): documentation with a frontmatter banner, `md_to_pdf` and `md_into`
+- [`pdfmarq.paper`](../paper/readme.md): documentation with frontmatter banner, `md_to_pdf` and `md_into`
 - [`pdfmarq.legal`](../legal/readme.md): letters, statements, contracts, parallel versions, `md_to_pdf` and `md_parallel_to_pdf`
 
 ## Engine API
@@ -22,26 +22,26 @@ pdf.save()
 ```
 
 `render()` draws a whole document at once.
-A package that lays out the page itself works in steps:
+Packages that lay out pages themselves work in steps:
 
 - `renderer.parse(text)` returns tokens, frontmatter dropped
-- `renderer.index(tokens)` registers the heading slugs `[text](#slug)` links resolve to, once per document before any part is drawn;
-  `index(tokens, prefix="v2-")` keeps the anchors of one of several documents in a file apart from those of the others
+- `renderer.index(tokens)` registers heading slugs that `[text](#slug)` links resolve to, once per document before any part is drawn;
+  `index(tokens, prefix="v2-")` keeps anchors of several documents in one file apart
 - `renderer.render_tokens(tokens[a:b])` draws any slice into the current frame
-- `renderer.render_tokens(part, style)` sets that part in a style of its own; heading slugs and equation numbers run on across parts
-- `renderer.render_tokens(part, below=mm)` keeps `mm` free under the last page of a part in columns, for signing lines; each call opens and balances columns of its own
-- `MarkdownRenderer.off_page(width, style, base_dir, font_dir)` is the engine on an off-page sheet, measuring a part before it is drawn
-- `renderer.segments(inline, base)` gives the `RichSegment`s of an inline token grown from `base`, for text a package draws itself, as a caption
-- `renderer.resolve_path(src)` resolves a path against `base_dir`
-- `renderer.frontmatter_file(fm, key)` gives the file a frontmatter key names, warning when it is missing
+- `renderer.render_tokens(part, style)` sets that part in its own style; heading slugs and equation numbers run on across parts
+- `renderer.render_tokens(part, below=mm)` keeps `mm` free under the last page of a part in columns, for signing lines; each call opens and balances its own columns
+- `MarkdownRenderer.off_page(width, style, base_dir, font_dir)` is the engine on an off-page sheet, measuring parts before they are drawn
+- `renderer.segments(inline, base)` gives `RichSegment`s of an inline token grown from `base`, for text a package draws itself, such as captions
+- `renderer.resolve_path(src)` resolves paths against `base_dir`
+- `renderer.frontmatter_file(fm, key)` gives the file that `key` names in frontmatter, warning when it is missing
 
 Functions of `pdfmarq.md` go with them:
 
-- `top_blocks(tokens)` gives `(start, end)` of each top-level block, a `<!-- group -->` counting as one
-- `first_section(tokens)` gives where the first `##` starts, and `closing_breaks(tokens)` where the page breaks that end them start, which a file ending there leaves out
-- `group_options(content)` gives `["wide"]` for `<!-- group wide -->`, the one option a group takes, which spans the page between runs of columns
+- `top_blocks(tokens)` gives `(start, end)` of each top-level block, `<!-- group -->` counting as one
+- `first_section(tokens)` gives where the first `##` starts, and `closing_breaks(tokens)` where closing page breaks start, for a file ending there to leave them out
+- `group_options(content)` gives `["wide"]` for `<!-- group wide -->`, the one option of groups, which spans the page between runs of columns
 - `split_frontmatter(text)`, `metadata_from_frontmatter(fm)` and `pdf_metadata(fm, overrides)` read frontmatter, which the engine itself never draws
-- `people(value)` reads an `author`-like value as persons, each a mapping with `name` first, an ORCID or e-mail written after a name joining it, and `byline(value)` gives their names on one line
+- `people(value)` reads `author`-like values as persons, each a mapping with `name` first, ORCID or e-mail after a name joining it, and `byline(value)` gives their names on one line
 
 Inside `pdf.columns(...)` content width, margins and page breaks follow the current column, so every block (tables, lists, images, formulas) flows through columns unchanged.
 
@@ -52,43 +52,45 @@ MarkdownStyle(justify=True, hyphenate="pl", keep_together=False, h2_size=None)
 ```
 
 - `justify` sets paragraphs flush to both edges.
-  A line may tighten its spaces to three quarters of their width to take one more word, as page layout programs do.
-  The last line and a line a hard break ends stay left.
-- `hyphenate` names the language whose `pyphen` patterns split words at the end of a paragraph line.
+  Lines may tighten their spaces to three quarters of their width to take one more word, as page layout programs do.
+  The last line and lines ended by a hard break stay left.
+- `hyphenate` names the language whose `pyphen` patterns split words at line ends of paragraphs.
   Headings and table cells keep their words whole.
-- `kerning=True` kerns the letter pairs of TrueType text, as `AV` and `Ty` want, through `PDF.kerning`.
+- `kerning=True` kerns letter pairs of TrueType text, as `AV` and `Ty` want, through `PDF.kerning`.
   It needs `uharfbuzz`, the `[kerning]` extra.
-- `bind_single_letters="aiouwz"` names the one-letter words that keep to the word after them, so no line ends with `w` or `i`, as Polish typesetting asks.
-  A capital binds only where a sentence or a clause opens, after a stop, a colon or a bracket, or among capitals, as in a title, so `Table I` and a Roman `V` stay free.
-  A letter opening a bracket or a quote binds too, as `(w` or `„w`.
-  A number keeps to its unit, `5 V`, by a space justifying never stretches, and a unit after a number pulls no word along.
-  It holds in paragraphs, lists, quotes, headings, table cells and the titles of `paper` and `legal`.
+- `bind_single_letters="aiouwz"` names one-letter words that keep to the next word, so no line ends with `w` or `i`, as Polish typesetting asks.
+  Capitals bind only where a sentence or clause opens, after a stop, colon or bracket, or among capitals, as in titles, so `Table I` and Roman `V` stay free.
+  Letters opening a bracket or quote bind too, as `(w` or `„w`.
+  Numbers keep to their units, `5 V`, by a space that justifying never stretches, and a unit after a number pulls no word along.
+  It holds in paragraphs, lists, quotes, headings, table cells and titles of `paper` and `legal`.
   `lang_style` sets it for `pl`, `cs` and `sk`.
-  The text copies out with its plain spaces.
+  Text copies out with its plain spaces.
 - `keep_together=False` lets text flow, so columns end evenly.
-  A paragraph splits with at least two lines on each side, and a list goes item by item.
-  A heading reserves room for itself, as drawn, and three lines of the text after it.
-  Before a table, code block, image or formula it reserves the first rows or lines of that block, as with `keep_together` on.
+  Paragraphs split with at least two lines on each side, and lists go item by item.
+  Headings reserve room for themselves, as drawn, and three lines of text after them.
+  Before a table, code block, image or formula they reserve its first rows or lines, as with `keep_together` on.
   Quotes, callouts and groups always stay whole.
-- A heading size of `None` follows `body_size`.
-- `first_indent` sets the first line of a body paragraph in by that many mm, as books and journals do.
-  A paragraph of a list, a quote or a footnote keeps flush,
-  and so does one opening in lowercase right under a formula, going on with its sentence: `where x is ...`.
-- An ordered list keeps its delimiter, `1.` or `1)`, and the author's numbers when they increase.
+- Heading size `None` follows `body_size`.
+- `first_indent` sets first lines of body paragraphs in by that many mm, as books and journals do.
+  Paragraphs of lists, quotes and footnotes keep flush,
+  and so do those opening in lowercase right under a formula, going on with its sentence: `where x is ...`.
+- Ordered lists keep their delimiter, `1.` or `1)`, and the author's numbers when they increase.
 
-The defaults (`justify=False`, `hyphenate=None`, `keep_together=None`, sizes 20/16/13/11) give the classic documentation look.
+Defaults (`justify=False`, `hyphenate=None`, `keep_together=None`, sizes 20/16/13/11) give classic documentation look.
 `keep_together=None` keeps paragraphs and lists whole in one column and lets them flow in columns.
 
-`columns=2` sets the text in two columns `column_gap` mm apart, the last page balanced.
-With `floats`, pictures, tables and groups setting them under captions, without headings, wait for the top of the next column when they miss the rest of this one, text filling it meanwhile, one block at each column's top.
+`columns=2` sets text in two columns `column_gap` mm apart, the last page balanced.
+With `floats`, pictures, tables and groups setting them under captions, without headings, wait for the top of the next column when they miss the rest of this one, while text fills it, one block at each column's top.
 Groups of text, and whatever stands in lists, quotes or definitions, stay where written.
-Wide groups, and tables whose words no column holds, stand across the page where written, under the text before them balanced, when that page holds them, and otherwise wait for the top of the next page; those no page holds stand where written.
+Wide groups, and tables whose words no column holds, stand across the page where written when that page holds them, under balanced text before them, and otherwise wait for the top of the next one.
+Those no page holds stand where written.
 Blocks keep their order, and those still waiting where a run of columns ends stand right after it, as without `floats`.
 A run ends at a page break, `#` with `h1_page_break` included.
-A block still waiting as the bibliography begins takes the top of a column or page among its entries.
+Blocks still waiting as the bibliography begins take the top of a column or page among its entries.
 Where its entries end before such a frame opens, a narrow block stands right before them instead, with entries beside or under it.
-A bibliography parts from its text where waiting blocks fit under that text, or a wide one would follow its last entry: wide blocks then stand across the page between them, and one narrow figure or group behind them opens its columns, while a table, which parts by its rows, or two blocks keep columns of their own.
-Text before the first `##` spans the page, and without `floats` `<!-- group wide -->` sets its blocks across the page between runs of columns.
+Bibliography parts from its text where waiting blocks fit under that text, or a wide one would follow its last entry.
+Wide blocks then stand across the page between them, and one narrow figure or group behind them opens its columns, while tables, which part by rows, or two blocks keep their own columns.
+Text before the first `##` spans the page, and without `floats`, `<!-- group wide -->` sets its blocks across it between runs of columns.
 
 ## Math
 
@@ -98,14 +100,14 @@ Two engines draw `$x^2$` and `$$...$$`, both to vector paths:
 | ------------- | -------- | ------ | ----- |
 | `auto` _(default)_ | MathJax, else mathtext | whichever is installed | - |
 | `mathjax` | MathJax 4 | LaTeX math: `\underbrace` with its label, `\begin{cases}`, `\substack`, stretchable delimiters | Node + two npm packages |
-| `mathtext` | matplotlib mathtext | a subset - no brace accents, no cases | `matplotlib` only |
+| `mathtext` | matplotlib mathtext | subset: no brace accents, no cases | `matplotlib` only |
 
-```bash
+```sh
 npm install -g mathjax @mathjax/mathjax-newcm-font
 ```
 
 `math_font` picks typeface, from font packages MathJax ships.
-Each was measured against 230 TeX symbols a technical document reaches for: Greek, operators, relations, arrows, set and logic notation, blackboard, script and fraktur alphabets, stretchable delimiters, accents, `cases`, `substack`, matrices, and Polish and German diacritics inside `\text{}`.
+Each was measured against 230 TeX symbols technical documents reach for: Greek, operators, relations, arrows, set and logic notation, blackboard, script and fraktur alphabets, stretchable delimiters, accents, `cases`, `substack`, matrices, and Polish and German diacritics inside `\text{}`.
 
 | `math_font` | Face | Coverage |
 | ----------- | ---- | -------- |
@@ -118,25 +120,25 @@ Each was measured against 230 TeX symbols a technical document reaches for: Gree
 
 Two of MathJax's packages are left out.
 `tex` has no stretchable brace, so `\underbrace` comes out broken.
-Fira Math misses twenty-one symbols, among them `\setminus` `\bigcup` `\bigcap` `\top` `\bot` `\vdots` - a sans document is better served by `dejavu`.
+Fira Math misses 21 symbols, among them `\setminus` `\bigcup` `\bigcap` `\top` `\bot` `\vdots`: sans documents are better served by `dejavu`.
 
-A formula holding a character its font lacks is rendered again in `newcm`, which covers the whole range, and warns once.
+Formulas holding a character their font lacks are rendered again in `newcm`, which covers the whole range, with one warning.
 One formula in a second typeface reads as a choice.
-The alternative is an empty box mid-line, because the substitute MathJax reaches for is a system face reportlab does not have either.
+The alternative is an empty box mid-line, because MathJax would reach for a system face reportlab does not have either.
 
-Each font is a separate npm package - `newcm` needs `@mathjax/mathjax-newcm-font`, `stix2` needs `@mathjax/mathjax-stix2-font`, and so on.
+Each font is a separate npm package: `newcm` needs `@mathjax/mathjax-newcm-font`, `stix2` needs `@mathjax/mathjax-stix2-font`, and so on.
 Asking for one that is not installed warns and falls back to `newcm`.
 
 `math_fontset` belongs to mathtext and MathJax ignores it.
 MathJax output is scaled so formula x-height matches body text, and rendered SVG is cached in `~/.cache/marq/mathjax/`.
 
 `PDFMARQ_NODE_MODULES` names the global `node_modules` directory when asking `npm root -g` for it is too slow.
-A deployment usually knows the path.
+Deployments usually know this path.
 
-On the mathtext path, spellings it rejects are rewritten to ones it accepts (`\le` to `\leq`, `\underbrace` to `\underline`), and `math_fontset` takes a matplotlib preset _(`stix`, `stixsans`, `cm`, `dejavusans`, `dejavuserif`)_ or a font family from `font_dir`, so formulas can carry document typeface.
-A family that cannot be loaded warns and falls back to `stixsans`.
+Spellings mathtext rejects are rewritten to ones it accepts (`\le` to `\leq`, `\underbrace` to `\underline`), and `math_fontset` takes a matplotlib preset _(`stix`, `stixsans`, `cm`, `dejavusans`, `dejavuserif`)_ or a font family from `font_dir`, so formulas can carry document typeface.
+Families that cannot be loaded warn and fall back to `stixsans`.
 
-A block formula wider than the column is scaled to fit and says so.
+Block formulas wider than the column are scaled to fit, with a warning.
 Splitting it across two `$$` blocks reads better than shrinking.
 
 ## Internal links
@@ -151,12 +153,12 @@ See the [Notify characteristic](#bluetooth-low-energy) section.
 ```
 
 Each heading auto-registers a GitHub-style slug _(lowercase, spaces → hyphens, unicode preserved)_.
-Links to non-existent slugs render as plain text rather than crashing the build.
+Links to missing slugs keep their look but do nothing, rather than crashing the build.
 Footnote refs `[^1]` jump to their definitions the same way.
 
 ## Local links
 
-Paths without a scheme _(`[x](file.md)`, `[x](folder/doc)`, `[x](/absolute/path)`)_ get link style _(blue + underline)_ but no clickable action by default, since a PDF can't follow a filesystem link.
+Paths without scheme _(`[x](file.md)`, `[x](folder/doc)`, `[x](/absolute/path)`)_ get link style _(blue + underline)_ but no clickable action by default, since PDF can't follow filesystem links.
 Set `link_root` to make them real URLs:
 
 ```py
@@ -186,18 +188,18 @@ MarkdownStyle(
 )
 ```
 
-`lang_style("pl"|"de"|...)` builds a `MarkdownStyle` with the callout labels and the bibliography word of a built-in preset _(`en`, `pl`, `de`, `fr`, `es`, `it`, `cs`, `sk`, `pt`)_.
-The document packages layer their own labels on top.
+`lang_style("pl"|"de"|...)` builds a `MarkdownStyle` with callout labels and bibliography word of a built-in preset _(`en`, `pl`, `de`, `fr`, `es`, `it`, `cs`, `sk`, `pt`)_.
+Document packages layer their own labels on top.
 
-Above the footnotes `footnote_label=None` draws a thin rule, which suits notes and short acts.
-`footnote_label=True` titles them instead, as a level-2 heading, with the word of the style's language: `Literatura` in `pl`, `References` in `en`.
-A string titles them with its own word, as `footnote_label="Bibliografia"`.
+Above footnotes `footnote_label=None` draws a thin rule, which suits notes and short acts.
+`footnote_label=True` titles them instead, as a level-2 heading, with the word of its language: `Literatura` in `pl`, `References` in `en`.
+Any text titles them with its own word, as `footnote_label="Bibliografia"`.
 `pdfmarq.paper` titles them unasked, while the engine and `pdfmarq.legal` keep the rule.
-A document that ends with a heading has titled them itself: the entries follow that heading, with no second title and no rule.
+Documents ending with a heading have titled them already: entries follow that heading, with no second title and no rule.
 
 ## Features
 
-````md
+```md
 # Headings h1 through h6
 
 **bold** *italic* ***bold italic*** ~~strike~~ `inline code`
@@ -210,17 +212,7 @@ A document that ends with a heading has titled them itself: the entries follow t
 | --- | -----: |
 | A   |  right |
 
-```py
-# Fenced code with syntax highlighting (Pygments)
-def hello(): pass
-```
-
 Math inline: $E = mc^2$  Block: $$\int_0^1 x\,dx$$
-
-```mermaid
-flowchart LR
-  A --> B
-```
 
 > Blockquote with left border
 
@@ -229,30 +221,30 @@ flowchart LR
 
 Footnotes[^1] and emoji :rocket: :sparkles:
 [^1]: Definition at end of doc.
-````
+```
 
-Paragraphs and tables pre-measure their height, so a page break never leaves a lone first line behind.
-With `keep_together` on, a block that does not fit moves on whole; off, a paragraph splits with two lines at least on each side.
+Fenced code is coloured by Pygments, and a `mermaid` block draws a diagram.
+
+Paragraphs and tables pre-measure their height, so page breaks never leave a lone first line behind.
+With `keep_together` on, blocks that do not fit move on whole; off, paragraphs split with at least two lines on each side.
 
 ## HTML support
 
 A small whitelist of raw HTML tags is recognized inside markdown.
 Everything else _(`<table>`, `<div>`, `<span>`, `<style>`, attributes)_ is dropped silently.
 
-| Tag                  | Effect                                            |
-| -------------------- | ------------------------------------------------- |
-| `<b>`, `<strong>`    | Bold                                              |
-| `<i>`, `<em>`        | Italic                                            |
-| `<code>`             | Inline code _(mono family, code colors)_          |
-| `<br>`               | Hard line break                                   |
-| `<hr>`               | Horizontal rule _(block-level)_                   |
+- `<b>`, `<strong>`: bold
+- `<i>`, `<em>`: italic
+- `<code>`: inline code _(mono family, code colors)_
+- `<br>`: hard line break
+- `<hr>`: horizontal rule _(block-level)_
 
 Tag set lives in `pdfmarq/md/md_html.py` if you need to extend it.
 
 ### Headerless tables
 
-Markdown tables require a header row per spec, but a single-row "card" layout is a common pattern.
-A table with header but no body is rendered as headerless, useful for label/value blocks and contact cards:
+Markdown tables require a header row per spec, but single-row "card" layouts are a common pattern.
+Tables with header but no body render as headerless, useful for label/value blocks and contact cards:
 
 ```md
 | ![](logo.svg) | Pocket Diagnostics Poland sp. z o.o<br>80-890 Gdańsk<br>Jana Heweliusza 11/811 |
@@ -267,8 +259,8 @@ A table with header but no body is rendered as headerless, useful for label/valu
 ```
 
 CommonMark parses this as a setext h2 with image as heading text.
-This is a common footgun that would render the image at heading-inline size _(thumbnail)_.
-`pdfmarq` detects image-only setext case and renders it as a block image followed by an `<hr>`, matching user's actual intent.
+That would draw the image as a thumbnail, at inline size of the heading.
+`pdfmarq` detects image-only setext and renders it as a block image followed by `<hr>`, as the author meant.
 
 ## Mixing with core API
 
@@ -292,20 +284,20 @@ pdf.save()
 ## Optional deps for features
 
 Installed by `pip install pdfmarq[md]`:
-- `Pygments` - syntax highlighting in code blocks
-- `matplotlib` - math formulas (`$x^2$`, `$$...$$`), the fallback engine
-- `emoji` - `:shortcode:` emoji
-- `pyphen` - hyphenation patterns for `hyphenate`
-- `fonttools` - the font's own small capitals for `title_caps`
+- `Pygments`: syntax highlighting in code blocks
+- `matplotlib`: math formulas (`$x^2$`, `$$...$$`), the fallback engine
+- `emoji`: `:shortcode:` emoji
+- `pyphen`: hyphenation patterns for `hyphenate`
+- `fonttools`: the font's own small capitals for `title_caps`
 
 Installed by `pip install pdfmarq[kerning]`:
-- `uharfbuzz` - kerned letter pairs for `kerning`
+- `uharfbuzz`: kerned letter pairs for `kerning`
 
 System tools via npm, **not on PyPI**:
 - `mermaid-cli` for ` ```mermaid ` blocks: `npm install -g @mermaid-js/mermaid-cli`.
-  Without it diagram source goes to the `mermaid.ink` HTTP service, which warns once per process.
+  Without it diagram source goes to `mermaid.ink` over HTTP, with one warning per process.
   `mermaid_remote=False` keeps it offline and renders a code block instead.
 - `mathjax` + its font for math: `npm install -g mathjax @mathjax/mathjax-newcm-font`.
-  See [Math](#math) - without it formulas fall back to matplotlib.
+  Without it formulas fall back to matplotlib, see [Math](#math).
 
-A missing dependency degrades the feature, never the document: code renders without highlighting, a mermaid block renders as a fenced code block, and a formula matplotlib cannot parse comes out as its own source with a warning.
+Missing dependencies degrade their feature, never the document: code renders without highlighting, mermaid blocks as fenced code, and formulas matplotlib cannot parse come out as their own source, with a warning.

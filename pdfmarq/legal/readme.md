@@ -1,9 +1,9 @@
 # `pdfmarq.legal`
 
-Letters, statements and contracts: markdown content with a letter header and a signed end.
+Letters, statements and contracts: markdown content with letter header and signed end.
 Requires `pip install pdfmarq[md]`.
-The content is drawn by [`pdfmarq.md`](../md/readme.md).
-How to write the source file is in [`guide.md`](guide.md).
+Content is drawn by [`pdfmarq.md`](../md/readme.md).
+How to write the source is in [`guide.md`](guide.md).
 
 ## `md_to_pdf`
 
@@ -13,16 +13,33 @@ style = lang_style("pl", sign=["Jan Kowalski"])
 md_to_pdf(open("letter.md").read(), "letter.pdf", style=style, base_dir=".", font_dir="./fonts")
 ```
 
-The arguments match `pdfmarq.paper.md_to_pdf`: `style`, `page`, `margin`, `gutter`, `base_dir`, `font_dir`, `metadata`.
+Arguments match `pdfmarq.paper.md_to_pdf`: `style`, `page`, `margin`, `gutter`, `base_dir`, `font_dir`, `metadata`.
 `style` must be a `LegalStyle`, built directly or with `lang_style()`.
 
 The library lays out what the author wrote.
 It numbers no paragraphs, detects no language, translates nothing and writes no legal wording of its own.
 
-- **Markdown body**: the text (paragraphs, headings, lists, tables).
+- **Markdown body**: text (paragraphs, headings, lists, tables).
   Paragraph signs are typed by the author.
-- **Frontmatter**: the facts of this document (`title`, `place`, `date`, `from`, `to`, `ref`, `logo`, `attachments`).
-- **`LegalStyle`**: the look (columns, justification, signing lines, fonts, sizes, labels).
+- **Frontmatter**: facts of this document (`title`, `place`, `date`, `from`, `to`, `ref`, `logo`, `attachments`).
+- **`LegalStyle`**: look (columns, justification, signing lines, fonts, sizes, labels).
+
+## `md_into`
+
+```py
+from pdfmarq import PDF
+from pdfmarq.legal import md_into, lang_style
+pdf = PDF("programme.pdf", font_dir="./fonts")
+pdf.font("Helvetica", 20, "Bold").cursor(0, 80).text("Cover", 170, align="C") # pages of its own
+pdf.new_page()
+md_into(pdf, open("programme.md").read(), style=lang_style("pl"))
+pdf.save()
+```
+
+`md_into` writes a legal document into a `PDF` that already holds pages, such as a cover, and leaves saving to the caller.
+It sets metadata, page number, header, preamble, clauses and signing lines as `md_to_pdf` does, from the cursor.
+Page numbers count every page, the cover's too.
+One call per `PDF`: each adds its own page number.
 
 ## Header
 
@@ -30,23 +47,23 @@ Rows from frontmatter, each drawn only when its keys are set:
 
 1. `logo`, aligned by `logo_align` (`L`, `C` or `R`)
 2. `from` on the left, `place, date` on the right of its first line
-3. `to` flush with the right margin, or the left one with `to_align="L"`, and under it `ref`, the case number, in bold after `ref_label` (`Sygn. akt` in the pl preset)
+3. `to` flush with the right margin, or left with `to_align="L"`, and under it `ref`, the case number, in bold after `ref_label` (`Sygn. akt` in `pl`)
 4. `title`, centred
 
-A logo at the side shares the title's row when nothing stands between them, as on a contract.
-The preamble runs beside it: each block that starts next to the logo takes the width it leaves.
-The clauses start below both.
-A title with no room beside the logo for its longest word gets the logo in a row of its own instead.
-Values are plain text: a YAML block (`|`) or a list gives one line per entry, joined by commas in `place` and `ref`, which keep to one line.
-A mapping is refused.
-`date` takes the preset's `date_format` when it is a YAML date or ISO `YYYY-MM-DD` text, other text prints as written.
+Logos at the side share the title's row when nothing stands between them, as on contracts.
+Preamble runs beside them: each block that starts next to the logo takes the width it leaves.
+Clauses start below both.
+When the title's longest word has no room beside it, the logo gets its own row instead.
+Values are plain text: YAML block (`|`) or list gives one line per entry, joined by commas in `place` and `ref`, which keep to one line.
+Mappings are refused.
+`date` takes `date_format` of the preset when it is a YAML date or ISO `YYYY-MM-DD` text, other text prints as written.
 
 ## Preamble
 
-The blocks before the first `##` are the preamble, which names the parties of a contract.
-Without any `##` there is none: the whole text is clauses.
-The preamble is set in `header_font` at `preamble_size`, its paragraphs `preamble_para_gap` apart, and the clauses start `preamble_gap` below it.
-Left at `None`, these fields follow the text, so a plain letter looks the same throughout.
+Blocks before the first `##` are the preamble, which names the parties of a contract.
+Without any `##` there is none: all text is clauses.
+The preamble is set in `header_font` at `preamble_size`, its paragraphs `preamble_para_gap` apart, and clauses start `preamble_gap` below it.
+Left at `None`, these fields follow the text, so plain letters look the same throughout.
 
 ## `LegalStyle`
 
@@ -63,7 +80,7 @@ LegalStyle(
   preamble_size=None,               # pt, None follows body_size
   preamble_para_gap=None,           # mm, None follows para_gap
   preamble_gap=4,                   # mm between the preamble and the clauses
-  header_font=None,                 # face of header, title, preamble, signing lines, attachments, page number
+  header_font=None,                 # face of header, title, preamble, signed end and page number
   title_size=16, title_caps=False,  # pt; small capitals from the lowercase letters
   title_gap=8,                      # mm below the title, and above it under header rows
   header_size=10,                   # pt
@@ -79,23 +96,23 @@ LegalStyle(
 )
 ```
 
-Signing lines are dotted, as on a form, `hr_thick` thick and in the text colour, their labels in italics.
+Signing lines are dotted, as on forms, `hr_thick` thick and in text colour, their labels in italics.
 `title_caps` sets lowercase letters in the font's own small capitals, its OpenType `smcp`.
-A font without them gets capitals four fifths high, spaced out.
+Fonts without them get capitals four fifths high, spaced out.
 Write `title: Umowa zlecenie`, not in capitals.
-A document of one page never carries a page number.
-`lang_style(lang, **overrides)` layers a language preset (`en`, `pl`, `de`, `fr`, `es`, `it`, `cs`, `sk`, `pt`) under the overrides.
-A preset also sets `hyphenate` to its language, so words split at line ends.
+One-page documents never carry a page number.
+`lang_style(lang, **overrides)` layers a language preset (`en`, `pl`, `de`, `fr`, `es`, `it`, `cs`, `sk`, `pt`) under `overrides`.
+Presets also set `hyphenate` to their language, so words split at line ends.
 `LegalStyle()` alone keeps them whole.
 
 ## Columns
 
-With `columns=2` the preamble spans the page, and from the first `##` on the text flows in columns.
-Without any `##` the whole text flows in columns.
-With fewer than three lines left on the page, the columns start on the next one.
+With `columns=2` the preamble spans the page, and from the first `##` on text flows in columns.
+Without any `##` all text flows in columns.
+With fewer than three lines left on the page, columns start on the next one.
 
-A region that fits its page together with the signing lines and attachments gets balanced columns, so a one-page contract stays one page.
-A longer region flows over the pages, its last page balanced too.
+A region that fits its page together with signing lines and attachments gets balanced columns, so one-page contracts stay on one page.
+Longer ones flow over pages, the last one balanced too.
 Signing lines and attachments that do not fit under it go to the next page.
 
 ## Parallel versions
@@ -107,27 +124,27 @@ md_parallel_to_pdf([pl_text, en_text], "contract.pdf",
 ```
 
 Versions of one document side by side, one column each.
-Each is an ordinary legal document with its own frontmatter and its own style, so its own labels and date format.
-Which language each one is in is the caller's knowledge.
+Each is an ordinary legal document with its own frontmatter and style, so its own labels and date format.
+Only the caller knows which language each one is in.
 
-- Headers start level, the text below the lowest of them.
+- Headers start level, text below the lowest of them.
 - Top-level blocks pair up in order, each row starting level in every column.
-- A row that misses the rest of the page goes to the next, and a heading row keeps the row after it company.
-- `<!-- pagebreak -->` breaks the page once for all columns, and a `<!-- group -->` is one row.
+- Rows that miss the rest of the page go to the next, and a heading row keeps the row after it company.
+- `<!-- pagebreak -->` breaks the page once for all columns, and `<!-- group -->` is one row.
 - Signing lines come from `styles[0]` across the page; bilingual labels go in its `sign` list, for example `["Zleceniodawca / Principal", "Zleceniobiorca / Contractor"]`.
-- Each version's attachments stay in its column, below the signing lines.
-- A logo keeps a row of its own above the title, and the preamble is set like the rest of the text.
+- Each version's attachments stay in its column, below signing lines.
+- Logos keep their own row above the title, and preambles are set like the rest of the text.
 
 These raise `ValueError` rather than draw a wrong page:
 
 - versions whose blocks differ in count or kind (`##` is not `###`), naming the first block where they part ways,
-- a block taller than a whole column,
-- `h1_page_break=True`, or a `<!-- pagebreak -->` inside a group, a quote or a list,
+- blocks taller than a whole column,
+- `h1_page_break=True`, or `<!-- pagebreak -->` inside a group, quote or list,
 - fewer than two versions, or styles that do not match them in number.
 
 ## Two-column contract
 
-A one-page contract set like a typical template: the clauses in Barlow Semi Condensed at 10pt, the page around them in Barlow, the title in small capitals with the logo beside it.
+One-page contract set like a typical template: clauses in Barlow Semi Condensed at 10pt, page around them in Barlow, title in small capitals with logo beside it.
 
 ```py
 from pdfmarq import parse_color
@@ -146,5 +163,5 @@ style = lang_style("pl",
 md_to_pdf(text, "contract.pdf", style=style, margin=(9.5, 10.35, 3.69, 10.35), font_dir="./fonts")
 ```
 
-With `head_mode="Regular"`, a heading written `## **§1**. Subject` sets only the number in bold.
-The small bottom margin lets the signing lines sit low, where the template has them.
+With `head_mode="Regular"`, headings written `## **§1**. Subject` set only the number in bold.
+Small bottom margin lets signing lines sit low, where templates have them.

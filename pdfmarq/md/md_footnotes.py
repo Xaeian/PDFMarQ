@@ -139,7 +139,7 @@ class FootnotesMixin:
       self.pdf.cursor(self._indent_mm, self.pdf.y)
 
   def _render_deflist(self, tokens:list[Token], start:int) -> int:
-    """Render a definition list (`Term\\n: def`) - term bold, def indented."""
+    """Render a definition list (`Term\\n: def`), its terms in bold and definitions indented."""
     s = self.style
     end = self._find_close(tokens, start, "dl_open", "dl_close")
     i = start + 1

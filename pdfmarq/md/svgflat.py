@@ -85,7 +85,7 @@ def _with_viewport(frame:Frame, node) -> Frame:
 #---------------------------------------------------------------------------------------- Path data
 
 def _fmt(value:float) -> str:
-  """Plain decimal - reportlab's path parser has no use for an exponent."""
+  """Plain decimal, as reportlab's path parser reads no exponent."""
   return f"{value:.3f}".rstrip("0").rstrip(".") or "0"
 
 def transform_path(data:str, frame:Frame) -> str|None:
@@ -120,7 +120,7 @@ def transform_path(data:str, frame:Frame) -> str|None:
 
 _SKIP = ("defs", "title", "desc", "metadata") # only matter with <use>, unused here
 # Paint is inherited in SVG,
-# and MathJax sets all of it - including `stroke-width="0"` - on one wrapping group.
+# and MathJax sets all of it, `stroke-width="0"` included, on one wrapping group.
 # Flattening drops the group, so these travel down to the shapes
 # or a renderer strokes every glyph with its own default width.
 _PAINT = ("fill", "stroke", "stroke-width", "fill-rule", "fill-opacity")
@@ -153,7 +153,7 @@ def _flat_text(node, frame:Frame, paint:dict):
 
   MathJax writes one of these in place of a glyph its font does not carry,
   so it stands for a single character set in a system face.
-  Text cannot be reduced to coordinates the way a path can -
+  Text cannot be reduced to coordinates the way a path can:
   it keeps its own size and direction, which only survives an upright scale.
   """
   if frame.sx <= 0 or frame.sy <= 0: return None

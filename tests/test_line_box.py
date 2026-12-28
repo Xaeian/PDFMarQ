@@ -79,13 +79,13 @@ def text_box_holds_its_lines_in_the_middle(tmp_path, tall_font, family):
   assert sum(pdf_ink(path, (0, 0, 595, PAGE_H))) / 2 == pytest.approx(sum(box) / 2, abs=0.5)
 
 def zero_cap_height_falls_back_to_the_ascender(tall_font):
-  # a cap height of 0 would set the letters up off their line
+  # A cap height of 0 would set the letters up off their line
   metrics = PDF(io.BytesIO(), font_dir=tall_font).metrics
   assert metrics.letter_span("Capless", "Regular", 1000) == pytest.approx((1000, 200))
   assert metrics.letter_span("Tall", "Regular", 1000) == pytest.approx((700, 200))
 
 def empty_line_is_as_tall_as_its_text():
-  # two hard breaks in a row leave a line with no words, still a line of the text around it
+  # Two hard breaks in a row leave a line with no words, still a line of the text around it
   pdf = PDF(io.BytesIO())
   lines = [RichSegment(text, size=20) for text in ("one", "\n", "\n", "three")]
   assert wrap_line_heights(pdf, RichText(lines, 100)) == pytest.approx([20 * 1.45 / MM_TO_PT] * 3)
@@ -136,7 +136,7 @@ def a_code_block_keeps_its_gap_above_where_paragraphs_keep_none(tmp_path):
 
 @needs_pymupdf
 def table_text_sits_between_its_pads(tmp_path):
-  # the table is as tall as before, only its letters move: half the difference of the pads
+  # The table is as tall as before, only its letters move: half the difference of the pads
   def draw(name:str, top:float, bot:float) -> tuple[float, float]:
     path = str(tmp_path / f"{name}.pdf")
     with PDF(path) as pdf:
@@ -151,7 +151,7 @@ def table_text_sits_between_its_pads(tmp_path):
 @needs_pymupdf
 @pytest.mark.parametrize("markdown", [False, True], ids=["table", "markdown"])
 def table_cell_centres_its_capitals(tmp_path, markdown):
-  # capitals and digits sit level in a cell: descenders would hang into the bottom pad
+  # Capitals and digits sit level in a cell: descenders would hang into the bottom pad
   path = str(tmp_path / "cell.pdf")
   if markdown:
     render_md(path, "| H |\n|---|\n")

@@ -347,7 +347,7 @@ class Banner:
           mask="auto", preserveAspectRatio=True)
       cursor_x += logo_w_pt + 4
     text_x = cursor_x
-    if doc_id: # top line - mono on light-grey rounded background
+    if doc_id: # top line, in mono on a light grey rounded background
       try:
         font = pdf.fonts.register(s.font_mono, s.mono_mode)
         self._draw_code_inline(c, str(doc_id), font, s.banner_compact_size,

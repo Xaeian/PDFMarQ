@@ -4,6 +4,7 @@
 Letters, statements and contracts: the page around the markdown content.
 
 `md_to_pdf` lays out one document, `md_parallel_to_pdf` versions of one document side by side.
+`md_into` writes one into a `PDF` that already holds pages of its own, as a cover.
 """
 from dataclasses import dataclass, replace
 from markdown_it.token import Token
@@ -43,6 +44,35 @@ def md_to_pdf(
   style = _checked(style or LegalStyle())
   fm, _ = split_frontmatter(md_text)
   pdf = _new_pdf(output_path, page, margin, gutter, two_sided, font_dir, fm, metadata)
+  _into(pdf, md_text, style, base_dir, ends=True)
+  pdf.save()
+  return pdf
+
+def md_into(
+  pdf:PDF,
+  md_text:str,
+  *,
+  style:LegalStyle|None = None,
+  base_dir:str|None = None,
+  metadata:dict|None = None,
+):
+  """
+  Write markdown into `pdf` from the cursor as `md_to_pdf` writes a new file:
+  metadata, page number, header, preamble, clauses and signing lines.
+
+  For a document that opens with pages of its own, as a cover; the caller saves it.
+  Once per `PDF`: each call adds a page number of its own, counting the cover's page too.
+  A page break that ends `md_text` stays, for what the caller sets after it.
+  The arguments match `pdfmarq.paper.md_into`.
+  """
+  style = _checked(style or LegalStyle())
+  meta = pdf_metadata(split_frontmatter(md_text)[0], metadata)
+  if meta: pdf.metadata(**meta)
+  _into(pdf, md_text, style, base_dir, ends=False)
+
+def _into(pdf:PDF, md_text:str, style:LegalStyle, base_dir:str|None, ends:bool):
+  """The document from the cursor; with `ends` the file ends with it, so a closing break goes."""
+  fm, _ = split_frontmatter(md_text)
   renderer = MarkdownRenderer(pdf, style, base_dir)
   _footer(pdf, style)
   side = draw_header(pdf, style, fm, renderer.frontmatter_file(fm, "logo"))
@@ -53,12 +83,11 @@ def md_to_pdf(
   first = first_section(tokens) # the clauses begin at the first `##`
   _preamble(pdf, renderer, style, tokens[:first], side)
   clauses = tokens[first:]
-  if not labels and not items: clauses = clauses[:closing_breaks(clauses)] # nothing follows them
+  if ends and not labels and not items: # nothing follows them
+    clauses = clauses[:closing_breaks(clauses)]
   # In columns the end of the document stays under their last page when it fits there
   renderer.render_tokens(clauses, below=_tail_height(pdf, style, labels, items))
   _tail(pdf, style, labels, items)
-  pdf.save()
-  return pdf
 
 def _checked(style) -> LegalStyle:
   """`style` when it is a usable `LegalStyle`. A wrong one fails here, before anything is drawn."""

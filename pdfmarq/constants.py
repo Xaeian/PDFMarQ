@@ -1,6 +1,6 @@
 # pdfmarq/constants.py
 
-"""Constants for PDF library - units, colors, defaults."""
+"""Units, page sizes, alignment, colors and defaults."""
 from dataclasses import dataclass
 
 # Exact mm ↔ pt conversion (1 inch = 72pt = 25.4mm)
@@ -13,8 +13,8 @@ class Unit:
   MM = 1.0
   CM = 10.0
   INCH = 25.4
-  PT = 25.4 / 72  # ≈ 0.35278 mm - exact
-  PX = 25.4 / 96  # ≈ 0.26458 mm - 96 DPI
+  PT = 25.4 / 72  # ≈ 0.35278mm
+  PX = 25.4 / 96  # ≈ 0.26458mm, at 96 DPI
 
 #----------------------------------------------------------------------------------------- PageSize
 

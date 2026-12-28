@@ -392,7 +392,7 @@ def keep_leaves_what_no_frame_holds_at_the_top_of_one(header):
   assert (header.page_num, header.column_index) == (2, 1)
 
 def keep_ends_where_no_frame_follows(pdf):
-  # in `frame()` and in parallel columns `next_frame()` stays put
+  # In `frame()` and in parallel columns `next_frame()` stays put
   import threading, warnings
   def run():
     with warnings.catch_warnings():
@@ -530,7 +530,7 @@ def columns_of_a_style_must_be_a_whole_number(pdf):
     MarkdownRenderer(pdf, MarkdownStyle(columns=0))
 
 def columns_of_a_style_fill_a_slide_frame(pdf):
-  # a frame holds one page and `next_frame()` stays in it, so this must end
+  # A frame holds one page and `next_frame()` stays in it, so this must end
   import threading
   def run():
     with pdf.frame(0, 0, 170, 60):

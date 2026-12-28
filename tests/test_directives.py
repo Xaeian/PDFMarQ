@@ -77,7 +77,7 @@ def pagebreak_docx_produces_valid_doc(tmp_path):
   assert_valid_docx(path)
 
 def pagebreak_at_top_does_not_double_break(tmp_path):
-  # at the top of a page the directive does nothing, so no empty first page comes before it
+  # At the top of a page the directive does nothing, so no empty first page comes before it
   src = "<!-- pagebreak -->\n\nContent."
   path = tmp_path / "pb_top.pdf"
   pdf = md_to_pdf(src, str(path))
@@ -97,13 +97,13 @@ def pagebreak_invalid_extra_tokens_drops_silently(tmp_path):
 #-------------------------------------------------------------------------------------------- group
 
 def group_fitting_content_renders_normally(tmp_path):
-  # small group at top of page: no preemptive break expected
+  # Small group at top of page: no preemptive break expected
   src = "<!-- group -->\n\nA.\n\nB.\n\n<!-- /group -->"
   pdf = md_to_pdf(src, str(tmp_path / "g_fit.pdf"))
   assert pdf.page_num == 1
 
 def group_oversized_renders_without_break(tmp_path):
-  # group larger than a full page: skip the break, auto-pagebreak splits inside
+  # Group larger than a full page: skip the break, auto-pagebreak splits inside
   src = "<!-- group -->\n\n" + "\n\n".join(
     f"Paragraph {i} " + "lorem ipsum " * 30 for i in range(60)
   ) + "\n\n<!-- /group -->"
@@ -115,7 +115,7 @@ def group_oversized_renders_without_break(tmp_path):
 @needs_pymupdf
 @pytest.mark.parametrize("block", ["table", "code"])
 def group_keeps_a_long_block_with_its_caption(tmp_path, block):
-  # measured whole, not by its first rows: the caption never stays behind, nor moves for nothing
+  # Measured whole, not by its first rows: the caption never stays behind, nor moves for nothing
   import pymupdf
   if block == "table":
     lines, last = ["| A | B |", "|---|---|", *(f"| row {i} | x |" for i in range(1, 16))], "row 15"
@@ -135,7 +135,7 @@ def group_keeps_a_long_block_with_its_caption(tmp_path, block):
 
 @needs_twin
 def group_docx_sets_keep_with_next(tmp_path):
-  # docmarq encodes group as `<w:keepNext/>` on each paragraph except last
+  # A group in DOCX is `<w:keepNext/>` on each paragraph but the last
   src = "<!-- group -->\n\nA.\n\nB.\n\n<!-- /group -->\n\nC."
   path = tmp_path / "g.docx"
   md_to_docx(src, str(path))
@@ -169,7 +169,7 @@ def stray_close_emits_warning_docx(tmp_path):
   assert_valid_docx(path)
 
 def unclosed_group_warns_and_renders_to_end(tmp_path):
-  # unclosed group: emit warning, render everything from open to EOF
+  # Unclosed group: emit warning, render everything from open to EOF
   src = "<!-- group -->\n\nA.\n\nB.\n\nC."
   path = tmp_path / "unclosed.pdf"
   with warnings.catch_warnings(record=True) as w:
@@ -180,8 +180,7 @@ def unclosed_group_warns_and_renders_to_end(tmp_path):
   assert_valid_pdf(path)
 
 def nested_group_collapses(tmp_path):
-  # inner `<!-- group -->` is a silent depth marker;
-  # outer close matches outer open
+  # An inner `<!-- group -->` only marks depth: the outer close matches the outer open
   src = (
     "<!-- group -->\n\nOuter A.\n\n"
     "<!-- group -->\n\nInner.\n\n<!-- /group -->\n\n"
@@ -195,7 +194,7 @@ def nested_group_collapses(tmp_path):
 #----------------------------------------------------------------------- Auto-pagebreak coexistence
 
 def auto_pagebreak_still_active_inside_group(tmp_path):
-  # inside a group, auto-pagebreak (heading lookahead etc.) must keep working
+  # Inside a group, auto-pagebreak (heading lookahead etc.) must keep working
   para = "lorem ipsum " * 25
   body = "\n\n".join([para] * 50)
   src = f"<!-- group -->\n\n{body}\n\n<!-- /group -->"

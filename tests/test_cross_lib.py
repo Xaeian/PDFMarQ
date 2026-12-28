@@ -4,7 +4,7 @@
 
 from pathlib import Path
 import pytest
-# every check here compares the two libraries, so without the twin there is nothing to run
+# Every check here compares the two libraries, so without the twin there is nothing to run
 pytest.importorskip("docmarq.legal", reason="docmarq 0.4 not installed")
 from pdfmarq.paper import md_to_pdf, PaperStyle as PdfStyle
 from pdfmarq.constants import A4 as PdfA4
@@ -72,8 +72,7 @@ def same_source_renders_in_both_libs(render_both, is_pdf, is_docx, name, src):
   assert docx_path.stat().st_size > 2000
 
 def frontmatter_never_sets_geometry(tmp_path):
-  # a leftover `render:` block is inert content in BOTH libs - geometry belongs to the caller.
-  # guards the content/form split against a quiet regression
+  # A leftover `render:` block is inert content in both libraries: geometry belongs to the caller
   src = "---\nrender:\n  landscape: true\n  page: A3\n---\n\n# Wide"
   pdf = md_to_pdf(src, str(tmp_path / "inert.pdf"))
   doc = md_to_docx(src, str(tmp_path / "inert.docx"))
@@ -88,7 +87,7 @@ def page_landscape_flips_both(tmp_path):
   assert doc.page_width > doc.page_height, "docmarq did not flip"
 
 def footnote_label_handled_in_both(tmp_path):
-  # footnote renders without crashing default (HR) and labeled (H2) in both libs
+  # Footnote renders without crashing default (HR) and labeled (H2) in both libs
   src = "Body[^1].\n\n[^1]: footnote text."
   md_to_pdf(src, str(tmp_path / "fn_default.pdf"))
   md_to_docx(src, str(tmp_path / "fn_default.docx"))
@@ -101,7 +100,7 @@ def footnote_label_handled_in_both(tmp_path):
 #------------------------------------------------------------------------------------ Visual parity
 
 def smaller_size_function_parity():
-  # both libs export `smaller_size` with identical ladder semantics
+  # Both libs export `smaller_size` with identical ladder semantics
   from pdfmarq.utils import smaller_size as pdf_smaller
   from docmarq.utils import smaller_size as doc_smaller
   for body in (8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24):
@@ -109,14 +108,14 @@ def smaller_size_function_parity():
       f"body={body}: pdf={pdf_smaller(body)} doc={doc_smaller(body)}"
 
 def heading_sizes_parity():
-  # same h1..h6 sizes so markdown headings render at the same scale
+  # Same h1..h6 sizes so markdown headings render at the same scale
   from docmarq.constants import Defaults as DocDef
   def sizes(s) -> tuple:
     return (s.h1_size, s.h2_size, s.h3_size, s.h4_size, s.h5_size, s.h6_size)
   assert sizes(PdfStyle()) == sizes(DocxStyle()) == tuple(DocDef.HEAD_SIZES)
 
 def table_font_size_derivation_parity():
-  # default markdown table cell size auto-derives from body via smaller_size
+  # Default markdown table cell size auto-derives from body via smaller_size
   from pdfmarq.utils import smaller_size
   from docmarq.styles import TableStyle
   p = PdfStyle()
@@ -125,36 +124,35 @@ def table_font_size_derivation_parity():
   assert TableStyle().font_size is None
 
 def footnote_font_size_derivation_parity():
-  # bibliography uses the same smaller_size(body) derivation in both libs
+  # Bibliography uses the same smaller_size(body) derivation in both libs
   from pdfmarq.utils import smaller_size as pdf_smaller
   from docmarq.utils import smaller_size as doc_smaller
   for body in (10, 11, 12, 14):
     assert pdf_smaller(body) == doc_smaller(body)
 
 def markdown_body_line_height_intentionally_different():
-  # INTENTIONAL: reportlab applies line_height as a direct ratio (pdf=1.4),
-  # Word multiplies the font's natural height, so docmarq=1.0 lands comparable.
-  # regression guard against well-meaning "consistency" cleanup
+  # Word multiplies the font's own height, ~1.22 of the size in Calibri, reportlab the size,
+  # so `1.15` there sets lines as far apart as `1.4` here
   assert PdfStyle().line_height == 1.4
-  assert DocxStyle().line_height == 1.0
+  assert DocxStyle().line_height == 1.15
 
 def mermaid_scale_parity():
-  # same mermaid scale → same cache key + output regardless of pipeline
+  # Same mermaid scale → same cache key + output regardless of pipeline
   assert PdfStyle().mermaid_scale == DocxStyle().mermaid_scale
 
 def banner_title_size_parity():
   assert PdfStyle().banner_title_size == DocxStyle().banner_title_size
 
 def callout_colors_parity():
-  # same per-type RGB tuples for callout border + text in both libs
+  # Same per-type RGB tuples for callout border + text in both libs
   assert PdfStyle().callout_colors == DocxStyle().callout_colors
 
 def mark_bg_default_parity():
-  # both libs default `mark_bg` to the same named highlight ('yellow')
+  # Both libs default `mark_bg` to the same named highlight ('yellow')
   assert PdfStyle().mark_bg == DocxStyle().mark_bg == "yellow"
 
 def block_image_box_parity():
-  # both libs resolve a block image to the same box
+  # Both libs resolve a block image to the same box
   from pdfmarq.md.md_images import ImageInfo, size_block
   from docmarq.md.image_utils import ImageDSL, apply_dsl_dims
   for px_w, px_h, dpi in [(96, 48, 96), (1200, 800, 96), (1200, 800, 300),
@@ -169,7 +167,7 @@ def block_image_box_parity():
 @pytest.mark.parametrize("count, rows",
   [(2, [2]), (7, [7]), (8, [4, 4]), (15, [5, 5, 5])])
 def image_grid_parity(tmp_path, monkeypatch, count, rows):
-  # an image-only paragraph lays out into the same grid, at the same widths
+  # An image-only paragraph lays out into the same grid, at the same widths
   from PIL import Image
   from docx import Document
   from pdfmarq import PDF
@@ -194,7 +192,7 @@ def image_grid_parity(tmp_path, monkeypatch, count, rows):
 
 @pytest.mark.parametrize("size", [(200, 100), (1200, 800)], ids=["half natural", "fills column"])
 def image_cell_parity(tmp_path, monkeypatch, size):
-  # a picture alone in a table cell takes the same size in both packages:
+  # A picture alone in a table cell takes the same size in both packages:
   # half its natural one, or all a column holds inside the same padding
   from PIL import Image
   from docx import Document
@@ -218,13 +216,13 @@ def image_min_dpi_parity():
   assert PdfStyle().image_min_dpi == DocxStyle().image_min_dpi
 
 def image_row_threshold_parity():
-  # both libs drop back from a row to inline at the same slot width
+  # Both libs drop back from a row to inline at the same slot width
   from pdfmarq.md.md_blocks import _ROW_MIN_SLOT_MM as pdf_min
   from docmarq.md.renderer import _ROW_MIN_SLOT_MM as doc_min
   assert pdf_min == doc_min
 
 def lang_presets_do_not_set_footnote_label():
-  # footnote label is OFF by default in all language presets in both libs
+  # Footnote label is OFF by default in all language presets in both libs
   from pdfmarq.paper import LANG_PRESETS as PdfPresets
   from docmarq.paper import LANG_PRESETS as DocPresets
   for lang, preset in PdfPresets.items():
@@ -233,14 +231,14 @@ def lang_presets_do_not_set_footnote_label():
     assert "footnote_label" not in preset, f"docmarq lang={lang!r} sets footnote_label"
 
 def font_body_intentionally_different():
-  # INTENTIONAL: pdfmarq → Vera (DejaVu Sans when found), docmarq → Calibri (Word native).
-  # regression guard against well-meaning "consistency" cleanup
+  # Vera in pdfmarq, DejaVu Sans when found, and Calibri in docmarq, native to Word:
+  # a difference to keep, not to even out
   assert PdfStyle().font_body != DocxStyle().font_body
   assert PdfStyle().font_body == "Vera"
   assert DocxStyle().font_body == "Calibri"
 
 def md_to_signatures_share_arg_names():
-  # md_to_pdf and md_to_docx accept the same cross-lib keyword subset
+  # `md_to_pdf` and `md_to_docx` accept the same cross-lib keyword subset
   import inspect
   pdf_params = set(inspect.signature(md_to_pdf).parameters)
   doc_params = set(inspect.signature(md_to_docx).parameters)
@@ -260,7 +258,7 @@ def md_to_signatures_share_arg_names():
 ])
 @pytest.mark.filterwarnings("ignore:invalid YAML frontmatter")
 def frontmatter_readers_agree(name, src):
-  # both packages must read the same document the same way, `None` included:
+  # Both packages must read the same document the same way, `None` included:
   # callers do `fm.get(...)`, and the document packages split it alike
   from pdfmarq.md import peek_frontmatter as pdf_peek, split_frontmatter as pdf_split
   from docmarq.md import peek_frontmatter as doc_peek, split_frontmatter as doc_split
@@ -296,7 +294,7 @@ def frontmatter_readers_agree(name, src):
 ])
 @pytest.mark.filterwarnings("error")
 def people_read_alike(value, expected):
-  # an author list reads the same in both packages, its details kept as written, no warning
+  # An author list reads the same in both packages, its details kept as written, no warning
   from pdfmarq.md import people as pdf_people
   from docmarq.md import people as doc_people
   assert pdf_people(value) == doc_people(value) == expected
@@ -314,14 +312,13 @@ def group_directives_read_alike(content, options):
   assert pdf_options(content) == doc_options(content) == (options or [])
 
 def table_rules_read_alike():
-  # each engine keeps the names a table is ruled by, so a style carries over
+  # Each engine keeps the names a table is ruled by, so a style carries over
   from pdfmarq.md.markdown_style import TABLE_RULES
   from docmarq.tables import _RULED_SIDES
   assert tuple(_RULED_SIDES) == TABLE_RULES
 
 def shared_helpers_are_identical():
-  # helpers vendored twice on purpose;
-  # this is what keeps the copies from drifting
+  # Helpers are vendored twice on purpose, and this keeps the copies from drifting
   import inspect
   import pdfmarq.paper.render as pdf_paper, docmarq.paper.render as doc_paper
   import pdfmarq.md.md_frontmatter as pdf_fm, docmarq.md.frontmatter as doc_fm
@@ -357,7 +354,7 @@ def shared_helpers_are_identical():
     same(pdf_engine, doc_engine, name, ("md_html.", ""))
 
 def legal_styles_match():
-  # the same fields and defaults on both sides, so a legal script switches by its import
+  # The same fields and defaults on both sides, so a legal script switches by its import
   import dataclasses
   from pdfmarq.legal import LegalStyle as PdfLegal, LANG_PRESETS as pdf_presets
   from docmarq.legal import LegalStyle as DocLegal, LANG_PRESETS as doc_presets
@@ -374,7 +371,7 @@ def legal_styles_match():
   assert pdf_presets == doc_presets
 
 def legal_entries_share_their_signatures():
-  # page sizes are two classes alike, so defaults compare by their text
+  # Page sizes are two classes alike, so defaults compare by their text
   import inspect
   from pdfmarq.legal import md_to_pdf as pdf_one, md_parallel_to_pdf as pdf_many
   from docmarq.legal import md_to_docx as doc_one, md_parallel_to_docx as doc_many
@@ -382,9 +379,13 @@ def legal_entries_share_their_signatures():
     return [(name, repr(p.default)) for name, p in inspect.signature(f).parameters.items()]
   assert params(pdf_one) == params(doc_one)
   assert params(pdf_many) == params(doc_many)
+  # `md_into` takes the target first and docmarq a font root for diagrams, nothing else differs
+  from pdfmarq.legal import md_into as pdf_into
+  from docmarq.legal import md_into as doc_into
+  assert params(pdf_into)[1:] == [p for p in params(doc_into)[1:] if p[0] != "font_dir"]
 
 def column_solver_is_identical():
-  # the same markdown table lays its columns out alike in both packages
+  # The same markdown table lays its columns out alike in both packages
   import inspect
   import pdfmarq.md.md_table as pdf_mod
   import docmarq.tables as doc_mod
@@ -393,7 +394,7 @@ def column_solver_is_identical():
     assert pdf_src == inspect.getsource(getattr(doc_mod, name)), f"{name} drifted"
 
 def image_sizing_is_identical():
-  # an image in a line of text or in a table cell takes the same size in both packages
+  # An image in a line of text or in a table cell takes the same size in both packages
   import inspect
   import pdfmarq.md.md_images as pdf_mod
   import docmarq.md.image_utils as doc_mod
@@ -404,14 +405,21 @@ def image_sizing_is_identical():
     assert pdf_src == inspect.getsource(getattr(doc_mod, name)), f"{name} drifted"
 
 def svg_markers_are_identical():
-  # both packages expand arrowheads with one module, so an arrow ends alike in both
+  # Both packages expand arrowheads with one module, so an arrow ends alike in both
   import pdfmarq.svgmarkers as pdf_markers, docmarq.svgmarkers as doc_markers
   sources = [Path(module.__file__).read_text(encoding="utf-8").split("\n", 1)[1]
     for module in (pdf_markers, doc_markers)] # all but the line naming the file
   assert sources[0] == sources[1]
 
+def guide_is_one_text():
+  # One source serves both formats, so both packages tell its author the same
+  import pdfmarq.md, docmarq.md
+  guides = [Path(package.__file__).with_name("guide.md") for package in (pdfmarq.md, docmarq.md)]
+  if not guides[1].exists(): pytest.skip("docmarq installed without its documents")
+  assert guides[0].read_text(encoding="utf-8") == guides[1].read_text(encoding="utf-8")
+
 def round_two_helpers_are_identical():
-  # the reading, dating, checking and warning helpers both packages carry
+  # The reading, dating, checking and warning helpers both packages carry
   import inspect
   import pdfmarq.md.md_frontmatter as pdf_fm, docmarq.md.frontmatter as doc_fm
   import pdfmarq.utils as pdf_utils, docmarq.utils as doc_utils
@@ -433,8 +441,7 @@ def round_two_helpers_are_identical():
 #------------------------------------------------------------------------------------- Style fields
 
 def engine_defaults_differ_only_where_documented():
-  # each difference has a row in docmarq/md/readme.md;
-  # a new one needs a row there too
+  # Each difference has a row in `docmarq/md/readme.md`, and a new one needs a row there too
   import dataclasses
   from pdfmarq.md import MarkdownStyle as PdfEngine
   from docmarq.md import MarkdownStyle as DocEngine
@@ -447,8 +454,7 @@ def engine_defaults_differ_only_where_documented():
   assert not names(DocEngine) - names(PdfEngine) # docmarq reads no field pdfmarq lacks
 
 def paper_styles_match():
-  # past the engine, the paper fields agree;
-  # pdfmarq alone draws the banner itself
+  # Past the engine the paper fields agree, though pdfmarq alone draws the banner itself
   import dataclasses
   from pdfmarq.md import MarkdownStyle as PdfEngine
   from docmarq.md import MarkdownStyle as DocEngine
@@ -477,7 +483,7 @@ def paper_entries_share_their_signatures():
   assert params(pdf_into)[1:] == [p for p in params(doc_into)[1:] if p[0] != "font_dir"]
 
 def page_presets_match():
-  # a sheet named by its preset is the same sheet in both packages, a 16:9 slide among them
+  # A sheet named by its preset is the same sheet in both packages, a 16:9 slide among them
   from pdfmarq.constants import PAGE_PRESETS as pdf_pages, Unit
   from docmarq.constants import PAGE_PRESETS as doc_pages
   def sizes(presets:dict) -> dict:
@@ -496,7 +502,7 @@ def repeated_headings_number_alike():
   assert PdfRenderer._collect_heading_slugs(tokens) == collect_heading_slugs(tokens)
 
 def page_number_reads_alike(tmp_path):
-  # pdfmarq prints the numbers, Word shows its fields: the same label, digits and slash
+  # Numbers printed by pdfmarq, fields shown by Word: the same label, digits and slash
   pymupdf = pytest.importorskip("pymupdf")
   import re, zipfile
   md_to_pdf("Body.", str(tmp_path / "n.pdf"))
@@ -510,7 +516,7 @@ def page_number_reads_alike(tmp_path):
 #--------------------------------------------------------------------------------------- Mail merge
 
 def merge_is_one_module_in_two_packages():
-  # vendored twice on purpose: only the package name may differ
+  # Vendored twice on purpose: only the package name may differ
   pytest.importorskip("jinja2")
   import pdfmarq.merge, docmarq.merge
   pdf_dir, doc_dir = Path(pdfmarq.merge.__file__).parent, Path(docmarq.merge.__file__).parent

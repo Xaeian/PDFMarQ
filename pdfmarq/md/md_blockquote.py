@@ -15,9 +15,8 @@ from ..constants import MM_TO_PT
 
 #------------------------------------------------------------------------------------ Callout types
 
-# Per-type metadata that's NOT user-configurable:
-# regex routing + emoji icon + style-field name for label.
-# Colors come from `MarkdownStyle.callout_colors` (override there for theming).
+# Icon of each type and the style field naming its label.
+# Colors come from `MarkdownStyle.callout_colors`.
 CALLOUT_TYPES = {
   "NOTE": ("ℹ", "callout_label_note"),
   "TIP": ("💡", "callout_label_tip"),
@@ -68,7 +67,7 @@ class BlockquoteMixin:
   def _render_blockquote(self, tokens:list[Token], start:int) -> int:
     s = self.style
     end = self._find_close(tokens, start, "blockquote_open", "blockquote_close")
-    # a callout marker is stripped from a copy: the caller may draw these tokens again
+    # A callout marker is stripped from a copy: the caller may draw these tokens again
     quote = copy.deepcopy(tokens[start:end + 1])
     last = len(quote) - 1
     # Pre-measure so the left bar (drawn post-factum) isn't split across a page break.
@@ -120,8 +119,8 @@ class BlockquoteMixin:
       h_title = render_rich(self.pdf, title_line, inner_x, y_title)
       # The title is the first line, and the content follows as a paragraph's next line would
       self.pdf.cursor(inner_x, y_title + h_title)
-    # Callout interior uses list-style (tighter) spacing - fake via `_list_depth`
-    # because `_render_paragraph` and `_render_list` already key off it.
+    # Inside a callout blocks stand as close as in a list, through `_list_depth`,
+    # which `_render_paragraph` and `_render_list` already read.
     if callout:
       self._list_depth += 1
     # A quote running over frames gets its bar on each part that holds some of it,

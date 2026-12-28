@@ -5,15 +5,15 @@ Markdown → PDF content with GitHub-flavored style.
 
 The `MarkdownRenderer` class is composed from mixins, each in its own `md_*.py` module:
 
-  - `md_fonts`      - default font auto-registration
-  - `md_preprocess` - source text preprocessors (list indent, emoji shortcodes)
-  - `md_inline`     - inline token → `RichSegment` conversion
-  - `md_estimate`   - block height estimation for heading lookahead
-  - `md_blocks`     - heading, paragraph, code block, hr, math, images
-  - `md_list`       - bullet + ordered list rendering
-  - `md_blockquote` - blockquote + GitHub callouts
-  - `md_table`      - tables with HTML auto-layout column widths
-  - `md_footnotes`  - footnote block + definition list
+  - `md_fonts`: default fonts, registered on their own
+  - `md_preprocess`: source text before parsing (list indent, emoji shortcodes)
+  - `md_inline`: inline tokens → `RichSegment`
+  - `md_estimate`: height the next block needs, for the heading before it
+  - `md_blocks`: headings, paragraphs, code blocks, rules, math, images
+  - `md_list`: bullet and ordered lists
+  - `md_blockquote`: quotes and GitHub callouts
+  - `md_table`: tables, their columns laid out as HTML does
+  - `md_footnotes`: footnotes and definition lists
 
 Example:
   >>> from pdfmarq import PDF
@@ -118,7 +118,7 @@ class MarkdownRenderer(
     That leaves a diagram labelled in the mono family on Helvetica whenever the page holds no code.
     Runs after `_ensure_default_font`, so a family it substituted is the one published.
 
-    A missing TTF is skipped, not raised on - that error belongs at the draw.
+    A missing TTF is skipped, not raised on: that error belongs at the draw.
     """
     for family in (self.style.font_body, self.style.font_head, self.style.font_mono):
       try:
@@ -299,7 +299,7 @@ class MarkdownRenderer(
         self._render_paragraph(tokens[i+1], after_math)
         i = close_i + 1
       elif ttype == "fence" or ttype == "code_block":
-        # info string: first word = lang, remainder = optional DSL (mermaid).
+        # Info string: the language, then the options of a mermaid figure
         info_parts = (t.info or "").strip().split(maxsplit=1)
         lang = info_parts[0] if info_parts else ""
         info_rest = info_parts[1] if len(info_parts) > 1 else ""

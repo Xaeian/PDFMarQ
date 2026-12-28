@@ -7,17 +7,17 @@ Only a small subset of raw HTML is recognized;
 everything else is dropped silently.
 
 Block:
-  `<hr>`                 - horizontal rule
-  `<!-- pagebreak -->`   - force new page
-  `<!-- group -->` ...   - keep-together block (paired with `<!-- /group -->`)
+- `<hr>`: horizontal rule
+- `<!-- pagebreak -->`: a new page
+- `<!-- group -->` to `<!-- /group -->`: blocks kept together
 
-Inline (paired):
-  `<b>`, `<strong>` - bold
-  `<i>`, `<em>`     - italic
-  `<code>`          - inline code (mono family, code colors)
+Inline, paired:
+- `<b>`, `<strong>`: bold
+- `<i>`, `<em>`: italic
+- `<code>`: inline code
 
-Inline (self-closing):
-  `<br>`, `<hr>`    - hard line break
+Inline, alone:
+- `<br>`, `<hr>`: hard line break
 
 Tags matched case-insensitively;
 whitespace-tolerant for self-closing form.

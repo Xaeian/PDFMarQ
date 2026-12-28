@@ -153,8 +153,7 @@ class TextMetrics:
     self,
     text:str,
     width:float, # pt
-    height:float = 0,
-    # pt, 0 = no height constraint
+    height:float = 0, # pt, 0 = any height
     family:str = "Helvetica", mode:str = "Regular",
     size:float = 12,
     autoscale:float|None = None,
@@ -185,7 +184,7 @@ class TextMetrics:
     while True:
       space_width = measure(" ")
       can_shrink = bool(autoscale) and current_size > autoscale
-      # a long URL is cut at a readable size, not shrunk to a smudge that fits
+      # A long URL is cut at a readable size, not shrunk to a smudge that fits
       shrink_word = can_shrink and current_size - autoscale >= READABLE_MIN_PT
       output: list[str] = []
       word_overflow = False

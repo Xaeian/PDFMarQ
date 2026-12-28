@@ -132,22 +132,21 @@ def _ensure_openmoji() -> Path|None:
 
 #---------------------------------------------------------------------------------------- Detection
 
-# Unicode ranges containing emoji/pictographs common in technical docs.
-# Not exhaustive - covers the practical set without a full Unicode lookup.
+# Ranges of the emoji and pictographs technical documents use, not of all Unicode has
 _EMOJI_RANGES = [
-  (0x1F300, 0x1F5FF),  # Misc Symbols and Pictographs
-  (0x1F600, 0x1F64F),  # Emoticons
-  (0x1F680, 0x1F6FF),  # Transport and Map
-  (0x1F700, 0x1F77F),  # Alchemical
-  (0x1F780, 0x1F7FF),  # Geometric Shapes Extended
-  (0x1F800, 0x1F8FF),  # Supplemental Arrows-C
-  (0x1F900, 0x1F9FF),  # Supplemental Symbols and Pictographs
-  (0x1FA00, 0x1FA6F),  # Chess Symbols
-  (0x1FA70, 0x1FAFF),  # Symbols and Pictographs Extended-A
-  (0x2600, 0x26FF),    # Misc Symbols
-  (0x2700, 0x27BF),    # Dingbats
-  (0x2B00, 0x2BFF),    # Misc Symbols and Arrows
-  (0x24C2, 0x24C2),    # Circled M (Ⓜ)
+  (0x1F300, 0x1F5FF),  # miscellaneous symbols and pictographs
+  (0x1F600, 0x1F64F),  # emoticons
+  (0x1F680, 0x1F6FF),  # transport and map
+  (0x1F700, 0x1F77F),  # alchemical
+  (0x1F780, 0x1F7FF),  # geometric shapes, extended
+  (0x1F800, 0x1F8FF),  # supplemental arrows C
+  (0x1F900, 0x1F9FF),  # supplemental symbols and pictographs
+  (0x1FA00, 0x1FA6F),  # chess
+  (0x1FA70, 0x1FAFF),  # symbols and pictographs, extended A
+  (0x2600, 0x26FF),    # miscellaneous symbols
+  (0x2700, 0x27BF),    # dingbats
+  (0x2B00, 0x2BFF),    # miscellaneous symbols and arrows
+  (0x24C2, 0x24C2),    # `Ⓜ`
 ]
 
 def is_emoji(ch:str) -> bool:
@@ -163,9 +162,8 @@ def split_text_by_emoji(text:str) -> list[tuple[str, bool]]:
   Groups consecutive non-emoji chars into a single text run.
   Each emoji char becomes its own run.
   Variation selectors (U+FE0F/U+FE0E), zero-width joiners (U+200D)
-  and skin-tone modifiers (U+1F3FB-U+1F3FF) are SKIPPED entirely -
-  they are modifiers, not standalone glyphs,
-  and emitting them would produce a second drawing next to the base emoji.
+  and skin-tone modifiers (U+1F3FB-U+1F3FF) are skipped:
+  no glyphs of their own, they would give a second drawing beside the base emoji.
   """
   if not text: return []
   runs: list[tuple[str, bool]] = []

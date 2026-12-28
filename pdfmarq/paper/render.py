@@ -88,7 +88,7 @@ def _into(
   meta = pdf_metadata(fm, metadata)
   if meta: pdf.metadata(**meta)
   renderer = MarkdownRenderer(pdf, style, base_dir)
-  # warns only when the page-1 banner would have shown the logo
+  # Warns only when the page-1 banner would have shown the logo
   banner = None
   if fm and (style.banner or style.banner_compact):
     banner = Banner(pdf, style, fm, renderer.frontmatter_file(fm, "logo", warn=style.banner))
@@ -124,7 +124,7 @@ def _draw(
   title = banner.data.get("title") if banner else None
   if style.banner and style.skip_dup_title and title:
     tokens = _skip_matching_h1(tokens, str(title))
-  # indexed after the drop, so a link to the removed title is plain text
+  # Indexed after the drop, so a link to the removed title is plain text
   renderer.index(tokens)
   sign_face = RichSegment("", family=style.font_body, mode=style.italic_mode,
     size=style.sign_size, color=style.muted_color)

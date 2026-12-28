@@ -1,8 +1,7 @@
 # pdfmarq/md/md_list.py
 
 """
-List rendering - bullet and ordered, with keep-together for top-level lists
-and custom bullet glyphs drawn via `canvas.circle`.
+Bullet and ordered lists, the top-level ones kept together, their bullets drawn as discs.
 """
 
 from markdown_it.token import Token
@@ -127,8 +126,8 @@ class ListMixin:
     x_prefix = self._indent_mm
     y_item = self.pdf.y
     if bullet:
-      # Solid disc via canvas.circle - cleaner than glyph `•`,
-      # in the middle of the first line, where `render_rich` centres the letters
+      # A disc is cleaner than the glyph `•`.
+      # It stands in the middle of the first line, where `render_rich` centres the letters.
       line_mm = s.line_mm(s.body_size)
       cx_mm = self.pdf.margin_left + x_prefix + 1.5
       cy_mm = self.pdf.page_height - self.pdf.margin_top - (y_item + line_mm / 2)

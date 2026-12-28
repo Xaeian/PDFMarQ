@@ -267,7 +267,7 @@ def pdf_glyphs_past(path:str, right_pt:float) -> list[str]:
   return out
 
 def pdf_offpage_words(path:str) -> list:
-  """Words drawn outside the page box - in the file, invisible in a viewer."""
+  """Words drawn outside the page box: in the file, invisible in a viewer."""
   import pymupdf
   out = []
   doc = pymupdf.open(path)

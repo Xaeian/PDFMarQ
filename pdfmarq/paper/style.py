@@ -37,7 +37,7 @@ class PaperStyle(MarkdownStyle):
   skip_dup_title: bool = True
   # Compact header on pages 2+: logo, id and title left, version and `updated` right.
   banner_compact: bool = True
-  # strftime syntax. ISO `%Y-%m-%d` (default), PL `%d.%m.%Y`, long `%d %B %Y`.
+  # `strftime` syntax: ISO `%Y-%m-%d`, Polish `%d.%m.%Y`, long `%d %B %Y`
   date_format: str = "%Y-%m-%d"
   # Page number prefix;
   # `None` draws no page number.
@@ -49,29 +49,29 @@ class PaperStyle(MarkdownStyle):
   footnote_label: str|bool|None = True
 
   # Frontmatter header layout
-  banner_pad_top: float = 0 # mm above header block (start near top)
-  banner_pad_bot: float = 3 # mm below header block before body
-  banner_logo_max_h: float = 50 # mm - cap on logo height (page 1, big left column)
-  banner_logo_max_w: float = 60 # mm - cap on logo width, winning over the height for a wide logo
-  banner_title_size: float = 20 # pt - main title
-  banner_id_size: float = 9 # pt - document id
-  banner_version_size: float = 9 # pt - version
-  banner_meta_size: float = 9 # pt - author/date/entity text
-  banner_rule: float = 0.3 # pt - matches markdown h1/h2 underlines
+  banner_pad_top: float = 0 # mm above the header
+  banner_pad_bot: float = 3 # mm between the header and the text
+  banner_logo_max_h: float = 50 # mm, cap on the height of the logo on page 1
+  banner_logo_max_w: float = 60 # mm, cap on its width, which decides for a wide logo
+  banner_title_size: float = 20 # pt
+  banner_id_size: float = 9 # pt
+  banner_version_size: float = 9 # pt
+  banner_meta_size: float = 9 # pt, of author, dates and entity
+  banner_rule: float = 0.3 # pt, as the rules under `#` and `##`
   # Compact banner on continuation pages
-  banner_compact_logo_max_h: float = 12 # mm - cap on compact-banner logo height (2 lines tall)
-  banner_compact_logo_max_w: float = 24 # mm - cap on compact-banner logo width
-  banner_compact_size: float = 10 # pt - text size in compact-banner
-  banner_compact_top: float = 12 # mm - distance from page top
-  banner_compact_gap: float = 8 # mm - gap between compact-banner line and content
+  banner_compact_logo_max_h: float = 12 # mm, two lines tall
+  banner_compact_logo_max_w: float = 24 # mm
+  banner_compact_size: float = 10 # pt
+  banner_compact_top: float = 12 # mm from the top of the page
+  banner_compact_gap: float = 8 # mm between the compact banner and the text
   # Signing lines at the very end, independent of `banner`.
   # `True` or a `sign_labels` scenario draws its labels;
   # a list draws custom ones verbatim.
   sign: bool|str|list = False
   sign_labels: dict = field(default_factory=default_sign_labels)
-  sign_gap: float = 25 # mm - blank space above the line, for the handwriting
-  sign_w: float = 70 # mm - width of one line
-  sign_size: float = 9 # pt - label
+  sign_gap: float = 25 # mm of blank space above the line, for the handwriting
+  sign_w: float = 70 # mm, the width of one line
+  sign_size: float = 9 # pt, of the label
   # Status badge colors (background, text). Keys must be lowercase.
   banner_status_colors: dict = field(default_factory=_default_status_colors)
   # Frontmatter labels, shown as `"{label}: {value}"`. Override for localization.

@@ -1,6 +1,6 @@
 # tests/test_units.py
 
-"""Pure helpers - units, colors, margins, fonts, cursor/page geometry, box_fit. No canvas."""
+"""Helpers that need no canvas: units, colors, margins, fonts, cursor, page geometry, `box_fit`."""
 
 import pytest
 from pdfmarq import PDF
@@ -46,8 +46,8 @@ def mm_to_pt_many_returns_list():
 
 @pytest.mark.parametrize("value, expected", [
   ("#FF0000", (1, 0, 0)),
-  ("#F00", (1, 0, 0)),     # short hex
-  ("00FF00", (0, 1, 0)),   # no hash
+  ("#F00", (1, 0, 0)),    # short hex
+  ("00FF00", (0, 1, 0)),  # no hash
 ])
 def parse_color_hex_forms(value, expected):
   assert parse_color(value) == pytest.approx(expected)
@@ -88,11 +88,11 @@ def rich_segment_flags_derive_mode(kwargs, expected):
   assert RichSegment(text="x", **kwargs).mode == expected
 
 def rich_segment_strike_field_exists():
-  # named `strike` as in docmarq, for cross-lib parity
+  # Named `strike` as in docmarq, for cross-lib parity
   assert RichSegment(text="x", strike=True).strike is True
 
 def rich_segment_break_line_field():
-  # symmetric with docmarq's `break_line` flag - alternative to "\n" in text
+  # The same flag as in docmarq, another way to write "\n" in text
   assert RichSegment(text="x", break_line=True).break_line is True
 
 def rich_segment_superscript_subscript_fields():
@@ -103,11 +103,21 @@ def rich_segment_superscript_subscript_fields():
 
 @needs_twin
 def defaults_match_docmarq():
-  # cross-lib parity: same numeric defaults so PDF and DOCX land comparable
+  # Cross-lib parity: same numeric defaults so PDF and DOCX land comparable
   from docmarq.constants import Defaults as DD
   assert Defaults.MARGIN == DD.MARGIN == 18
   assert Defaults.FONT_SIZE == DD.FONT_SIZE == 11
   assert Defaults.LINE_HEIGHT == DD.LINE_HEIGHT == 1.15
+
+@pytest.mark.parametrize("unit", ["mm", "cm", "in", "pt", "px"])
+def lengths_left_out_keep_their_mm_in_any_unit(tmp_path, unit):
+  pdf = PDF(str(tmp_path / "u.pdf"), unit=unit)
+  assert (pdf.page_width, pdf.page_height) == (210, 297)
+  assert pdf.content_width == pytest.approx(210 - 2 * Defaults.MARGIN)
+  pdf.columns(2)
+  assert pdf.content_width == pytest.approx((210 - 2 * Defaults.MARGIN - 8) / 2)
+  given = PDF(str(tmp_path / "g.pdf"), unit=unit, width=to_mm(210) / to_mm(1, unit), margin=0)
+  assert given.content_width == pytest.approx(210)
 
 #-------------------------------------------------------------------------------------- Style flags
 
@@ -135,7 +145,7 @@ def metadata_comments_category_fields():
 
 @needs_twin
 def table_style_shared_fields_match_docmarq():
-  # cross-lib: the fields users tweak most must have matching names in both libs
+  # Cross-lib: the fields users tweak most must have matching names in both libs
   from docmarq.styles import TableStyle as DT
   from dataclasses import fields
   shared = {
@@ -152,7 +162,7 @@ def table_style_shared_fields_match_docmarq():
   assert not (shared - d_fields), f"docmarq.TableStyle missing: {shared - d_fields}"
 
 def table_style_accepts_hex_colors():
-  # both libs accept either (r,g,b) floats or #hex strings for color fields
+  # Both libs accept either (r,g,b) floats or #hex strings for color fields
   s = TableStyle(header_bg="#f6f8fa", border_color="#d0d7de")
   assert s.header_bg == "#f6f8fa"
 
@@ -176,7 +186,7 @@ def output_path_property_docx():
 
 @needs_twin
 def versions_aligned():
-  # both libs co-evolve, version bumps tracked together
+  # Both libs co-evolve, version bumps tracked together
   from pdfmarq import __version__ as pv
   from docmarq import __version__ as dv
   assert pv >= "0.3.0"
@@ -185,11 +195,11 @@ def versions_aligned():
 #------------------------------------------------------------------------------------------- Margin
 
 @pytest.mark.parametrize("value, expected", [
-  (10, (10, 10, 10, 10)),           # scalar
-  ((10, 20), (10, 20, 10, 20)),     # (v, h)
+  (10, (10, 10, 10, 10)), # scalar
+  ((10, 20), (10, 20, 10, 20)), # (v, h)
   ((10, 20, 30), (10, 20, 30, 20)), # (t, h, b)
-  ((1, 2, 3, 4), (1, 2, 3, 4)),     # 4-element CSS form keeps all four
-  ([1, 2, 3, 4], (1, 2, 3, 4)),     # list accepted
+  ((1, 2, 3, 4), (1, 2, 3, 4)), # 4-element CSS form keeps all four
+  ([1, 2, 3, 4], (1, 2, 3, 4)), # list accepted
 ])
 def parse_margin_css_forms(value, expected):
   assert parse_margin(value) == expected
@@ -204,7 +214,7 @@ def parse_margin_rejects_invalid():
   ("Helvetica", "Regular"),
   ("Helvetica", "Bold"),
   ("Times", "Regular"),
-  ("Times", "Bold"), # Times+Bold counts as a builtin too
+  ("Times", "Bold"), # a builtin with its face named apart
 ])
 def is_builtin_recognizes_builtins(family, mode):
   assert is_builtin(family, mode)
@@ -215,7 +225,7 @@ def is_builtin_rejects_unknown_family():
 @pytest.mark.parametrize("family, mode, expected", [
   ("Helvetica", "Regular", "Helvetica"),
   ("Helvetica", "Bold", "Helvetica-Bold"),
-  ("Helvetica", "Italic", "Helvetica-Oblique"), # Italic alias for Oblique
+  ("Helvetica", "Italic", "Helvetica-Oblique"), # an alias of `Oblique`
   ("Courier", "Italic", "Courier-Oblique"),
   ("Times", "Bold", "Times-Bold"),
   # `Times-Roman` reportlab alias must still resolve modal variants
@@ -279,8 +289,7 @@ def page_x_for_align(align, expected):
   assert p.x_for_align(50, align) == pytest.approx(expected)
 
 def page_asymmetric_margins():
-  # left and right can differ;
-  # content width reflects the sum
+  # Left and right can differ, and the content width takes both off
   p = PageGeometry(width=210, height=297, margin_left=10, margin_right=30)
   assert p.content_width == 170
   assert p.x_for_align(50, Align.LEFT) == 10
@@ -317,7 +326,7 @@ def box_fit_autoscale_extreme_step(metrics):
   assert r.font_size <= 12
 
 def box_fit_overflow_flag_on_unbreakable_word(metrics):
-  # single word wider than `width` with no autoscale headroom → overflow True
+  # Single word wider than `width` with no autoscale headroom → overflow True
   r = metrics.box_fit(
     "Pneumonoultramicroscopicsilicovolcanoconiosis",
     width=20, family="Helvetica", mode="Regular", size=12,

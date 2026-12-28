@@ -26,9 +26,9 @@ def pdf_explicit_save_writes_file(tmp_path):
   assert_valid_pdf(path)
 
 @pytest.mark.parametrize("kwargs", [
-  {"width": 210, "height": 297, "margin": 15},               # default unit mm
+  {"width": 210, "height": 297, "margin": 15}, # default unit mm
   {"width": 595, "height": 842, "margin": 40, "unit": "pt"}, # points
-  {"margin": (10, 20, 30)},                                  # tuple margin
+  {"margin": (10, 20, 30)}, # tuple margin
 ])
 def pdf_accepts_page_and_margin_options(tmp_path, kwargs):
   path = tmp_path / "page.pdf"
@@ -67,7 +67,7 @@ def font_partial_update_keeps_other_fields(tmp_path):
   assert_valid_pdf(path)
 
 def text_draws_in_the_face_standing_in_for_a_missing_one(tmp_path):
-  # a family with no Bold file falls back to its Regular, in `text` as in every other call
+  # A family with no Bold file falls back to its Regular, in `text` as in every other call
   import shutil, reportlab
   (tmp_path / "Fam").mkdir()
   vera = Path(reportlab.__file__).parent / "fonts" / "Vera.ttf"
@@ -90,7 +90,7 @@ def text_wrapped_to_width(tmp_path):
   assert_valid_pdf(path)
 
 def text_autoscale_does_not_recurse_to_stack_ceiling(tmp_path):
-  # tiny box → autoscale must terminate iteratively
+  # Tiny box → autoscale must terminate iteratively
   path = tmp_path / "autoscale.pdf"
   with PDF(str(path)) as pdf:
     pdf.font("Helvetica", 14)
@@ -106,7 +106,7 @@ def text_aligns_render(tmp_path):
   assert_valid_pdf(path)
 
 def text_none_content_is_silent(tmp_path):
-  # `core.text` accepts None silently - guard so we don't regress
+  # `text(None)` draws nothing and raises nothing
   path = tmp_path / "none.pdf"
   with PDF(str(path)) as pdf:
     pdf.text(None)
@@ -127,7 +127,7 @@ def shapes_all_render(tmp_path):
 
 @needs_pymupdf
 def dashed_outline_leaves_later_strokes_solid(tmp_path):
-  # a line drawn straight on the canvas after a dashed shape must not inherit its dash
+  # A line drawn straight on the canvas after a dashed shape must not inherit its dash
   import pymupdf
   path = str(tmp_path / "dash.pdf")
   with PDF(path) as pdf:
@@ -149,8 +149,7 @@ def core_font_warns_about_a_letter_it_lacks(tmp_path):
     == ["Helvetica has no glyph for 'ż' (U+017C), drawn as an empty box"]
 
 def pdf_path_polygon_is_reachable(tmp_path):
-  # the file path attribute does not shadow `def path()`,
-  # so the documented `pdf.path([...])` polygon API is reachable
+  # The path of the file does not shadow `path()`, which draws a polygon
   path = tmp_path / "poly.pdf"
   with PDF(str(path)) as pdf:
     pdf.path([(0, 0), (10, 5), (20, 0)], close=True)
@@ -291,7 +290,7 @@ def render_rich_basic(tmp_path):
 #------------------------------------------------------------------------------------------- Styles
 
 def style_presets_are_independent_copies():
-  # each access must yield a fresh Style so users can't mutate shared state
+  # Each access must yield a fresh Style so users can't mutate shared state
   a = Styles.BOLD
   b = Styles.BOLD
   assert a is not b

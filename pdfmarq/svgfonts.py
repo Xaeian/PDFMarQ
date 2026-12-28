@@ -50,9 +50,9 @@ def publish(family:str, source:str, resolve:Resolve) -> None:
   It runs on the first publish only, so repeat calls cost nothing.
 
   Publishing rewrites the reportlab font object behind a name,
-  which a concurrently open document may be part-way through subsetting -
-  hence once per process rather than once per document,
-  and behind a lock, so no one draws against a half-mapped family.
+  which another open document may be halfway through subsetting.
+  So it runs once per process, not once per document,
+  and behind a lock, so nobody draws against a half-mapped family.
   `source` keeps two font roots off one family name.
 
   Silent without svglib: SVG text then draws in svglib's own default.

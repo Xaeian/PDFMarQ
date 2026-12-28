@@ -43,7 +43,7 @@ class TempPDFCase(unittest.TestCase):
 
 class TestMiddleDot(TempPDFCase):
   """
-  `·` is ordinary text - Polish typography, unit and list separators.
+  `·` is ordinary text, as in Polish typography, in units and between items.
   Text measurement and table fitting have to hand it back unchanged.
   """
   def test_box_fit_keeps_middle_dot(self):
@@ -115,7 +115,7 @@ class TestBlockSplitting(TempPDFCase):
 
   @NEEDS_PYMUPDF
   def test_block_that_fits_is_left_whole(self):
-    """Splitting is for oversized blocks only - a short document stays on one page."""
+    """Splitting is for oversized blocks only: a short document stays on one page."""
     p = self.path()
     render_md(p, "# H\n\nShort paragraph.\n\n```py\nx = 1\n```\n")
     self.assertEqual(1, pdf_pages(p))
@@ -160,11 +160,11 @@ class TestInlineMathSize(TempPDFCase):
   """
   def test_math_font_size_follows_context(self):
     import pdfmarq.md.math as math_mod
-    sizes = []
+    sizes = {} # formula → the sizes it was rendered at, measured ahead of a heading too
     render_math = math_mod.render_math_svg_with_baseline
 
     def spy(formula, fontsize=11, **kwargs):
-      sizes.append(fontsize)
+      sizes.setdefault(formula, set()).add(fontsize)
       return render_math(formula, fontsize=fontsize, **kwargs)
 
     math_mod.render_math_svg_with_baseline = spy
@@ -181,7 +181,8 @@ class TestInlineMathSize(TempPDFCase):
       self.skipTest("matplotlib not installed - no math rendered")
     cell_size = (style.table_size if style.table_size is not None
       else smaller_size(style.body_size))
-    self.assertEqual([style.body_size, style.h1_size, cell_size], sizes)
+    expected = {"a^2": {style.body_size}, "b^2": {style.h1_size}, "c^2": {cell_size}}
+    self.assertEqual(expected, sizes)
 
 #-------------------------------------------------------------------------------------- Page chrome
 
@@ -398,7 +399,7 @@ class TestAutoscaleFloor(unittest.TestCase):
 class TestMathLineBox(TempPDFCase):
   """
   A formula taller than its font size still has to fit the line it sits on,
-  or it crosses into the next one - in a table, past the row border.
+  or it crosses into the next one, and in a table past the row border.
   """
   TALL = (r"\sum_{k=1}^{n} k", r"\sqrt{\frac{1}{n}\sum_i (x_i-\mu)^2}",
     r"\int_0^\infty e^{-x^2} dx")
@@ -449,8 +450,7 @@ class TestSvgFlatten(unittest.TestCase):
     self.assertIsNotNone(out)
     self.assertEqual(0, out.count("transform="))
     self.assertEqual(1, out.count("<svg"), "nested viewport still present")
-    # x: 100 + 0..100 * (50/100) → 100..150;
-    # y: 10 + 0..40 * (20/40) → 10..30
+    # `x` is 100 + 0..100 × (50/100) → 100..150, `y` is 10 + 0..40 × (20/40) → 10..30
     self.assertIn("100 10", out)
     self.assertIn("150 30", out)
 
@@ -726,7 +726,7 @@ class TestMathBlockWidth(TempPDFCase):
   A block formula is centred in the column.
   One wider than the column would centre to a negative offset and hang off both page edges.
   """
-  # No line break, no unsupported command - just longer than the column,
+  # No line break, no unsupported command, just longer than the column,
   # which for A4 with default margins is a bit under 482pt.
   WIDE = "$$\n" + " + ".join(r"\frac{V_{%d}}{R_{%d}}" % (i, i) for i in range(22)) + "\n$$\n"
 

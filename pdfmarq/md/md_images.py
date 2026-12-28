@@ -15,13 +15,13 @@ in markdown-rendered documents:
 - **Table cell**: render at natural size capped by column width and `image_max_h`.
   The column-min contribution is separately capped by `cell_image_max_w`,
   so a giant image cannot blow up the table layout.
-  CSS auto-layout would otherwise floor the column at the image's intrinsic pixel width -
-  that's the source of the "huge icon in cell" bug.
+  CSS auto-layout would hold the column at the image's intrinsic pixel width,
+  which makes an icon huge in its cell.
   Dimensionless SVGs in cells render at inline cap (icon size).
 
 Author overrides come from the image **title** slot as a `key=value` DSL:
 `![alt](img.png "w=80 max_h=40 align=C")`.
-Keys: `w`, `h`, `max_w`, `max_h`, `scale`, `align` _(L/C/R)_ - see `parse_image_dsl`.
+Keys: `w`, `h`, `max_w`, `max_h`, `scale`, `align` _(L/C/R)_, see `parse_image_dsl`.
 Numbers are **millimetres** (`scale` is a plain factor);
 there is no unit suffix support and `width=` / `height=` HTML attributes are not read.
 Unknown keys and non-numeric values warn and are ignored.
@@ -40,16 +40,16 @@ class ImageInfo:
   """Resolved metadata + author hints for one image."""
   src: str
   is_svg: bool
-  nat_w_mm: float  # natural width in mm at metadata-DPI (or 96 fallback)
-  nat_h_mm: float  # natural height in mm
-  dimensionless: bool = False # True only when SVG has no width/height/viewBox
-  dpi: float|None = None # DPI behind `nat_*_mm`, None for vector
-  generated: bool = False # rasterized here from vector source - upscaling is free
-  explicit_w_mm: float|None = None # author-specified width (DSL `w=` or `scale=`)
-  explicit_h_mm: float|None = None # author-specified height (DSL `h=` or `scale=`)
-  dsl_max_w_mm: float|None = None  # DSL `max_w=` soft cap
-  dsl_max_h_mm: float|None = None  # DSL `max_h=` soft cap
-  align: str|None = None # DSL `align=L/C/R` block-level horizontal alignment
+  nat_w_mm: float # natural width in mm, at the DPI the file gives or 96
+  nat_h_mm: float # natural height in mm
+  dimensionless: bool = False # an SVG with no `width`, `height` or `viewBox`
+  dpi: float|None = None # behind `nat_*_mm`, `None` for a vector
+  generated: bool = False # rasterized here from a vector, so upscaling is free
+  explicit_w_mm: float|None = None # the author's width, from `w=` or `scale=`
+  explicit_h_mm: float|None = None # the author's height, from `h=` or `scale=`
+  dsl_max_w_mm: float|None = None # from `max_w=`
+  dsl_max_h_mm: float|None = None # from `max_h=`
+  align: str|None = None # from `align=`, for a block image
   alt: str = ""
 
 #------------------------------------------------------------------------------------------ Loaders
@@ -89,14 +89,14 @@ def load_image_info(
 def _load_svg_dims(src:str) -> tuple[float, float, bool, None]|None:
   """
   Returns `(w_mm, h_mm, dimensionless, None)`.
-  `dimensionless=True` when the SVG declares neither intrinsic dims nor viewBox -
-  render context decides the size.
+  `dimensionless` tells of an SVG with neither dimensions nor `viewBox`,
+  sized by the place it stands in.
   """
   try:
     d = svg2rlg(src)
     if d is None: return None
     w, h = float(d.width or 0), float(d.height or 0)
-    if w <= 0 or h <= 0: return 1.0, 1.0, True, None # dimensionless - aspect derived from context
+    if w <= 0 or h <= 0: return 1.0, 1.0, True, None # dimensionless, the context gives the aspect
     return w / MM_TO_PT, h / MM_TO_PT, False, None
   except Exception: return None
 
@@ -121,8 +121,8 @@ class ImageDSL:
   """
   Parsed `![alt](src "key=value ...")` title DSL.
 
-  When `is_dsl=False` the title was either empty or contained no `=` token -
-  treat it as opaque description and do not apply any overrides.
+  With `is_dsl=False` the title was empty or held no `=`:
+  it is a description, and nothing is overridden.
   Mixed titles (some `key=value`, some plain) parse the DSL bits and warn on the rest.
   """
   exact_w_mm: float|None = None
@@ -143,8 +143,7 @@ def parse_image_dsl(title:str|None) -> ImageDSL:
   Supported keys (case-insensitive):
     `w`, `h`         exact dimension in mm
     `max_w`, `max_h` soft cap in mm (image only shrinks, never upscales)
-    `scale`          float multiplier on natural size (absolute priority -
-                     suppresses w/h/max_* when present)
+    `scale`          factor of the natural size, winning over `w`, `h` and `max_*`
     `align`          `L` / `C` / `R` block-level horizontal alignment
 
   When the title contains no `=` token at all, returns `is_dsl=False`,
@@ -330,10 +329,9 @@ def size_cell(
   Size an image inside a table cell.
 
   Render at `min(natural × cell_image_scale, cell_image_max_w_mm, cell_w_mm, max_h_mm)`.
-  Never upscales (unlike block SVG) - a cell-filling SVG looks broken inside a multi-column table.
-  The scale + abs cap mirror the intrinsic-width logic,
-  so that when a mixed col gets stretched wider by long text, the image doesn't grow to fill -
-  it stays at its preferred scaled size.
+  Never upscales, unlike a block SVG: one filling its cell looks broken in a table.
+  The scale and the cap are those the column's width was counted with,
+  so an image keeps its size in a column long text stretches wider.
   Dimensionless SVGs render at inline cap (icon).
   """
   if info.explicit_w_mm or info.explicit_h_mm: return _explicit(info, cell_w_mm, max_h_mm)

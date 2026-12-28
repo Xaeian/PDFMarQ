@@ -1,16 +1,13 @@
 # pdfmarq/md/mermaid.py
 
 """
-Mermaid diagram rendering with hybrid backends.
+Mermaid diagrams, drawn by the first backend that succeeds:
 
-Backends tried in priority order:
-  1. mermaid-cli (mmdc) - local subprocess, best quality, fully offline.
-  2. mermaid.ink - public HTTP fallback, needs internet,
-     **sends the diagram source to a third party**.
-     Warns once per process.
-     Disable entirely with `MarkdownStyle(mermaid_remote=False)` / `render_mermaid(remote=False)`.
-  3. `None` - both failed:
-     the caller falls back to a plain code block.
+  1. `mmdc` of mermaid-cli, a local program: best quality, fully offline.
+  2. `mermaid.ink`, a public HTTP service.
+     **It sends the diagram source to a third party**, and warns once per process.
+     `MarkdownStyle(mermaid_remote=False)` or `render_mermaid(remote=False)` turns it off.
+  3. `None` when both failed: the caller falls back to a plain code block.
 
 Output cached to `~/.cache/marq/mermaid/{hash}.png`,
 keyed on everything that affects the pixels (source, theme, background, scale, font, cli),
@@ -19,7 +16,7 @@ Writes go through a temp file and an atomic rename;
 a cached PNG that fails to decode is re-rendered.
 
 Usage:
-  >>> from pdfmarq.mermaid import render_mermaid
+  >>> from pdfmarq.md.mermaid import render_mermaid
   >>> path, w_pt, h_pt = render_mermaid("flowchart LR\\nA-->B")
   >>> # path: PNG file path, dimensions in points
 """
@@ -111,7 +108,7 @@ def _write_scale(out_path:Path, eff_scale:float) -> None:
 
   The pt-per-pixel math needs the effective scale
   and the mermaid.ink backend ignores the requested one,
-  so the number has to survive next to the file -
+  so the number has to survive next to the file:
   a later process reads the cache without knowing the backend.
   """
   try:
@@ -190,7 +187,7 @@ def _try_mmdc(
 
 #----------------------------------------------------------------------------- Backend: mermaid.ink
 
-# mermaid.ink renders at a fixed oversampling factor regardless of what the caller asked for,
+# `mermaid.ink` renders at a fixed oversampling factor whatever the caller asked for,
 # so the pt-per-pixel math has to use this number and not the requested `scale`.
 _INK_SCALE = 3
 
@@ -228,7 +225,7 @@ def _try_mermaid_ink(
       bg_param = f"!{bg}"
     else:
       bg_param = bg
-    # Named colors are arbitrary user text - quote before splicing into the URL.
+    # A named color is the user's own text, quoted before it enters the URL
     bg_param = urllib.parse.quote(bg_param, safe="!")
     url = (f"https://mermaid.ink/img/pako:{encoded}"
       f"?type=png&width=800&scale={_INK_SCALE}&bgColor={bg_param}")
@@ -256,8 +253,8 @@ def render_mermaid(
   Args:
     code: Mermaid source (the content of a ```mermaid fenced block).
     cli: `mermaid-cli` binary name or path. Override if mmdc isn't in PATH.
-    theme: Mermaid theme - `default` / `dark` / `forest` / `neutral`.
-    background: PNG background - `transparent`, hex (`#RRGGBB`), or named.
+    theme: `default`, `dark`, `forest` or `neutral`.
+    background: `transparent`, hex (`#RRGGBB`) or a named color.
     scale: Oversampling factor for the mmdc backend (mermaid.ink caps at 3).
     font_family: Font family name (matches body).
       Diagram text uses it instead of system default.
@@ -267,8 +264,8 @@ def render_mermaid(
       (mirrors `FontManager._resolve_path`).
       Skipped when family TTF isn't found.
     remote: Allow the mermaid.ink HTTP fallback when `mmdc` is unavailable.
-      Set `False` to keep the diagram source on this machine -
-      rendering then fails (returns `None`) instead, and the caller emits a code block.
+      `False` keeps the diagram source on this machine:
+      without `mmdc` rendering then gives `None`, and the caller emits a code block.
 
   Returns:
     `(path, width_pt, height_pt)` on success, `None` when no backend succeeded.
@@ -308,8 +305,8 @@ def render_mermaid(
   try:
     with Image.open(out_path) as im:
       px_w, px_h = im.size
-    # Renders at 96 DPI * the scale actually used -
-    # which is the backend's fixed factor for mermaid.ink, not the requested one.
+    # Rendered at 96 DPI times the scale really used,
+    # which for `mermaid.ink` is its fixed factor, not the requested one.
     dpi = 96 * eff_scale
     w_pt = px_w * 72 / dpi
     h_pt = px_h * 72 / dpi

@@ -1,6 +1,6 @@
 # pdfmarq/layout.py
 
-"""Layout system - cursor positioning, alignment, page geometry."""
+"""Cursor, alignment and page geometry."""
 from dataclasses import dataclass, field, replace
 from typing import Callable
 from .constants import Align, Defaults
@@ -37,7 +37,7 @@ class Cursor:
     return self
 
   def enter(self, height:float|None=None) -> "Cursor":
-    """Move to new line - reset x to base, advance y."""
+    """New line: `x` back at `x_base`, `y` lower by `height` or by the last one."""
     self.x = self.x_base
     self.y += height if height is not None else self.last_height
     self.last_height = 0
@@ -75,7 +75,7 @@ _DIGITS = 9 # places of mm a size keeps: far below a dot, above the noise of flo
 @dataclass
 class PageGeometry:
   """
-  Page dimensions and margins (all in mm). CSS-style margins - left and right can differ.
+  Page dimensions and margins in mm, each side with a margin of its own, as in CSS.
 
   A column is a copy with its margins moved in to the column edges,
   so everything drawn relative to the margins lands inside it.

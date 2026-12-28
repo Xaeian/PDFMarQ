@@ -3,10 +3,10 @@
 """
 Markdown engine for `pdfmarq`: markdown content drawn into the current frame of a `PDF`.
 
-Pages around the content - banner, footer, signing lines - belong to the packages built on it:
+Banner, footer and signing lines around the content belong to the packages built on it:
 `pdfmarq.paper` for documentation, `pdfmarq.legal` for letters and contracts.
 
-Install the full dependency bundle with ``pip install pdfmarq[md]``.
+Install the full dependency bundle with `pip install pdfmarq[md]`.
 
 Bundled (pip):
   - markdown-it-py     # parser
@@ -35,7 +35,7 @@ Example:
 # Every package is required, so a partial install never leaves a feature silently missing.
 __extras__ = ("md", [
   "markdown-it-py",
-  "mdit-py-plugins",
+  "mdit-py-plugins>=0.7", # older ones leave the `>` marks of a quote in its formulas
   "PyYAML",
   "Pygments",
   "matplotlib",

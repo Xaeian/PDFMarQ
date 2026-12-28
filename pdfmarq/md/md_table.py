@@ -9,7 +9,8 @@ Content that doesn't gets each column between `col_min` and `col_max`.
 Minimums wider than the page cap the widest columns, so short cells stay whole.
 
 A table longer than a page splits, repeating the header on each continuation page.
-The header needs at least 2 body rows beside it, or it moves to a new page first.
+The header needs at least 2 body rows beside it, or it moves to a new page first,
+and a heading above the table keeps that much room under it, so the two move together.
 """
 import warnings
 from typing import NamedTuple
@@ -24,6 +25,28 @@ from .md_images import (
 
 _DOUBLE_RULE_GAP = 0.5 # mm between the two lines of a double rule
 _SQUEEZE_SLACK_MM = 0.5 # a table this much narrower than its longest words still holds them
+_MIN_ROWS = 2 # body rows the header needs beside it in a frame
+
+class _Laid(NamedTuple):
+  """A table set in its frame: cells in their columns, every row measured (mm)."""
+  header: list[dict]
+  header_h: float
+  header_cell_h: list[float]
+  body: list[list[dict]]
+  body_h: list[float]
+  body_cell_h: list[list[float]]
+  col_widths: list[float]
+  text_width_mm: list[float]
+  x_start: float
+  total_w: float
+  h_pad: float
+  v_pad: float
+  double: float # a double rule's room outside the rows
+
+  @property
+  def lead(self) -> float:
+    """Room the table needs to start in a frame: its header with the first rows beside it."""
+    return self.header_h + 2 * self.double + sum(self.body_h[:_MIN_ROWS])
 
 #------------------------------------------------------------------------------------------ Helpers
 
@@ -35,7 +58,7 @@ def _fit_columns(
   HTML-style auto layout: widths that sum to `total`, each column between its min and max.
 
   Room to spare goes in equal shares to the `grow` columns, or to all when none may grow.
-  A squeeze shrinks each column toward its min, in proportion to its max - min gap.
+  A squeeze shrinks each column toward its min, in proportion to its `max - min`.
   Minimums wider than `total` go to `_cap_widths`.
   """
   if not col_max: return []
@@ -140,8 +163,7 @@ def _balance_image_cols(
 ) -> tuple[list[float], list[float]]:
   """
   Reflow widths so a pure-image col's height matches its widest text-col partner.
-  Mixed cols (both image and text rows) are skipped -
-  they need full text width and balancing would truncate text.
+  A column of both images and text is skipped: its text needs the full width.
 
   Per image col `i` paired with text col `j`:
     image_h(w_i) = w_text_i × aspect_mean
@@ -168,15 +190,15 @@ def _balance_image_cols(
       k = row[tc].high * line_h_mm
       if k > K: K = k
     if K <= 0: continue
-    # bias < 1 targets image_h = text_h × bias (smaller image for short text);
-    # equivalent to inflating K by 1/bias².
+    # A `bias` under 1 aims at `image_h = text_h × bias`, a smaller image beside short text,
+    # which is `K` inflated by `1/bias²`.
     K = K / (bias ** 2)
     budget = col_widths[ic] + col_widths[tc]
     pad2 = 2 * h_pad
     # Work in text widths directly: budget_text = (w_i + w_j) − 4·h_pad
     budget_text = budget - 2 * pad2
     if budget_text <= 0: continue
-    # quadratic: aspect·w_i² − aspect·budget_text·w_i + K = 0
+    # Solves `aspect·w_i² − aspect·budget_text·w_i + K = 0`
     a = aspect
     b = -aspect * budget_text
     c = K
@@ -228,7 +250,23 @@ class TableMixin:
     )
 
   def _render_table(self, tokens:list[Token], start:int) -> int:
-    s = self.style
+    header_cells, body_rows, aligns, end = self._table_cells(tokens, start)
+    self._reset_stroke()
+    self._draw_md_table(header_cells, body_rows, aligns)
+    self._reset_stroke()
+    self.pdf.enter(self.style.para_gap)
+    return end + 1
+
+  def _table_lead(self, tokens:list[Token], start:int) -> float:
+    """Room (mm) the table at `start` needs to begin in a frame: its header and first rows."""
+    with warnings.catch_warnings():
+      warnings.simplefilter("ignore") # the table warns once, when it is drawn
+      return self._lay_table(*self._table_cells(tokens, start)[:3]).lead
+
+  def _table_cells(
+    self, tokens:list[Token], start:int,
+  ) -> tuple[list[Token|None], list[list[Token|None]], list[str], int]:
+    """The header's cells, the body's rows, the alignment of the columns, the closing index."""
     end = self._find_close(tokens, start, "table_open", "table_close")
     header_cells: list[Token|None] = []
     body_rows: list[list[Token|None]] = []
@@ -268,11 +306,7 @@ class TableMixin:
     if header_cells and not body_rows:
       body_rows = [header_cells]
       header_cells = []
-    self._reset_stroke()
-    self._draw_md_table(header_cells, body_rows, aligns)
-    self._reset_stroke()
-    self.pdf.enter(s.para_gap)
-    return end + 1
+    return header_cells, body_rows, aligns, end
 
   #----------------------------------------------------------------------------------------- Layout
 
@@ -286,6 +320,75 @@ class TableMixin:
     Draw a markdown table, splitting across pages when needed.
     Header is repeated at the top of each continuation page.
     """
+    pdf = self.pdf
+    (header_data, header_h, header_cell_h, body_data, body_heights, body_cell_heights,
+      col_widths, text_width_mm, x_start, total_w, h_pad, v_pad, double) = self._lay_table(
+      header, body, aligns)
+    row_idx = 0
+    total_body = len(body_data)
+    tried_new_page = False # prevents infinite loop when a row exceeds page height
+
+    while row_idx < total_body:
+      avail = pdf.content_height - pdf.y
+
+      # How many rows fit on this page?
+      needed = header_h + 2 * double
+      fit_count = 0
+      for i in range(row_idx, total_body):
+        needed += body_heights[i]
+        if needed > avail: break
+        fit_count += 1
+
+      if fit_count >= total_body - row_idx:
+        # All remaining rows fit, as the last chunk
+        pass
+      elif fit_count < _MIN_ROWS and not tried_new_page:
+        # Can't fit minimum rows: on to a frame that holds the header with them, past short columns
+        pdf.keep(header_h + 2 * double + sum(body_heights[row_idx:row_idx + _MIN_ROWS]))
+        tried_new_page = True
+        continue
+      # Past a fresh page already tried, what fits is drawn
+
+      # Always emit at least 1 row;
+      # rows taller than content_height must not loop.
+      chunk_count = max(fit_count, 1)
+      chunk_count = min(chunk_count, total_body - row_idx)
+
+      chunk_body_data = body_data[row_idx:row_idx + chunk_count]
+      chunk_body_heights = body_heights[row_idx:row_idx + chunk_count]
+      chunk_body_cell_h = body_cell_heights[row_idx:row_idx + chunk_count]
+
+      self._draw_table_chunk(
+        header_data, header_h, header_cell_h,
+        chunk_body_data, chunk_body_heights, chunk_body_cell_h,
+        aligns, col_widths, text_width_mm,
+        x_start, total_w, h_pad, v_pad,
+        row_offset=row_idx, # for correct zebra striping
+      )
+
+      row_idx += chunk_count
+      tried_new_page = False
+
+      if row_idx < total_body: # page break between chunks, not after last
+        pdf.next_frame()
+
+    if total_body == 0 and header_data: # header-only table
+      self.pdf.keep(header_h + 2 * double)
+      self._draw_table_chunk(
+        header_data, header_h, header_cell_h,
+        [], [], [],
+        aligns, col_widths, text_width_mm,
+        x_start, total_w, h_pad, v_pad,
+        row_offset=0,
+      )
+
+  def _lay_table(
+    self,
+    header:list[Token|None],
+    body:list[list[Token|None]],
+    aligns:list[str],
+  ) -> "_Laid":
+    """The table set in the current frame: its cells in their columns and every row measured."""
     s = self.style
     pdf = self.pdf
     x_start = self._indent_mm
@@ -343,7 +446,7 @@ class TableMixin:
     # held constant across page chunks.
     col_widths, text_width_mm = self._compute_col_widths(
       header_data, body_data, ncols, total_w, h_pad)
-    # each text cell set once in its column, so it is measured as it is drawn
+    # Each text cell set once in its column, so it is measured as it is drawn
     for cells in [header_data, *body_data]:
       for idx, cd in enumerate(cells):
         if cd["type"] == "text":
@@ -384,65 +487,9 @@ class TableMixin:
       body_heights.append(rh)
       body_cell_heights.append(pch)
 
-    row_idx = 0
-    total_body = len(body_data)
     double = _DOUBLE_RULE_GAP if s.table_double else 0 # a double rule's room outside the rows
-    min_rows = 2 # body rows required alongside header per chunk
-    tried_new_page = False # prevents infinite loop when a row exceeds page height
-
-    while row_idx < total_body:
-      avail = pdf.content_height - pdf.y
-
-      # How many rows fit on this page?
-      needed = header_h + 2 * double
-      fit_count = 0
-      for i in range(row_idx, total_body):
-        needed += body_heights[i]
-        if needed > avail: break
-        fit_count += 1
-
-      if fit_count >= total_body - row_idx:
-        # All remaining rows fit - render final chunk
-        pass
-      elif fit_count < min_rows and not tried_new_page:
-        # Can't fit minimum rows: on to a frame that holds the header with them, past short columns
-        pdf.keep(header_h + 2 * double + sum(body_heights[row_idx:row_idx + min_rows]))
-        tried_new_page = True
-        continue
-      # else: fresh page already tried, render what we can (at least 1 row)
-
-      # Always emit at least 1 row;
-      # rows taller than content_height must not loop.
-      chunk_count = max(fit_count, 1)
-      chunk_count = min(chunk_count, total_body - row_idx)
-
-      chunk_body_data = body_data[row_idx:row_idx + chunk_count]
-      chunk_body_heights = body_heights[row_idx:row_idx + chunk_count]
-      chunk_body_cell_h = body_cell_heights[row_idx:row_idx + chunk_count]
-
-      self._draw_table_chunk(
-        header_data, header_h, header_cell_h,
-        chunk_body_data, chunk_body_heights, chunk_body_cell_h,
-        aligns, col_widths, text_width_mm,
-        x_start, total_w, h_pad, v_pad,
-        row_offset=row_idx, # for correct zebra striping
-      )
-
-      row_idx += chunk_count
-      tried_new_page = False
-
-      if row_idx < total_body: # page break between chunks, not after last
-        pdf.next_frame()
-
-    if total_body == 0 and header_data: # header-only table
-      self.pdf.keep(header_h + 2 * double)
-      self._draw_table_chunk(
-        header_data, header_h, header_cell_h,
-        [], [], [],
-        aligns, col_widths, text_width_mm,
-        x_start, total_w, h_pad, v_pad,
-        row_offset=0,
-      )
+    return _Laid(header_data, header_h, header_cell_h, body_data, body_heights,
+      body_cell_heights, col_widths, text_width_mm, x_start, total_w, h_pad, v_pad, double)
 
   #---------------------------------------------------------------------------------- Column widths
 

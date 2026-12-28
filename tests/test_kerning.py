@@ -53,7 +53,7 @@ def kerned_text_is_drawn_as_measured(vera_pdf, tmp_path):
 @needs_harfbuzz
 @needs_pymupdf
 def kerned_text_copies_out_unchanged(vera_pdf, tmp_path):
-  # ligatures stay off: `ffi` would otherwise copy out as the one letter `ﬃ`
+  # Ligatures stay off: `ffi` would otherwise copy out as the one letter `ﬃ`
   text = "office affluent AVATAR Type"
   pdf = vera_pdf().kerning()
   render_rich(pdf, RichText([RichSegment(text, family="Vera", size=20)], 170), 0, 0)

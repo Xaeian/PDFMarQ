@@ -60,10 +60,9 @@ _MD_COLORS = {
 # rather than styling one line among markdown.
 _FENCE_RE = re.compile(r"^(?:```+|~~~+)")
 
-# Block-level markers: (regex, color_key, marker_mode)
-#   marker_sep_content - 3 groups: bold marker + neutral sep + content
-#   full_line          - full line in one color, no inline tokenization
-#   quote              - 2 groups: marker+ws + content (content is quoted)
+# Block-level markers as `(regex, color_key, marker_mode)`, the mode telling what the groups are:
+#   `marker_sep_content`: a bold marker, a neutral separator, the content
+#   `quote`: the marker with its space, the quoted content
 _MD_BLOCKS = [
   (re.compile(r"^(#{1,6})(\s+)(.*)$"), "heading", "marker_sep_content"),
   (re.compile(r"^([-*+])(\s+)(.*)$"), "list_marker", "marker_sep_content"),
@@ -75,7 +74,7 @@ def _highlight_md(
   code:str, family:str, mode:str, bold_mode:str, size:float,
   default_color:tuple,
 ) -> list[list[RichSegment]]:
-  """Regex-based markdown highlighter - correct, simple, no pygments dependency."""
+  """Markdown highlighted by regexes, without pygments."""
   def seg(text:str, color:tuple, bold:bool=False) -> RichSegment:
     return RichSegment(
       text=text, family=family, mode=bold_mode if bold else mode,
@@ -107,18 +106,13 @@ def _highlight_md(
     for pat, color_key, marker_mode in _MD_BLOCKS:
       m = pat.match(rest)
       if not m: continue
-      color = _MD_COLORS[color_key]
-      if marker_mode == "full_line":
-        line_segs.append(seg(rest, color))
-        content = ""
-      elif marker_mode == "marker_sep_content":
-        line_segs.append(seg(m.group(1), color, bold=True))
-        line_segs.append(seg(m.group(2), default_color))
-        content = m.group(3)
-      elif marker_mode == "quote":
-        line_segs.append(seg(m.group(1), color, bold=True))
+      line_segs.append(seg(m.group(1), _MD_COLORS[color_key], bold=True))
+      if marker_mode == "quote":
         content = m.group(2)
         is_quote = True
+      else:
+        line_segs.append(seg(m.group(2), default_color))
+        content = m.group(3)
       break
     if content:
       _tokenize_md_inline(
@@ -137,19 +131,19 @@ def _highlight_md(
 _MD_INLINE_PAT = re.compile(
   r"(`+)([^`]*?)\1" # 1: code
   r"|(\*\*)([^*]+?)\*\*" # 3: **bold**
-  r"|(__)([^_]+?)__"  # 5: __bold__
-  r"|(\*)([^*]+?)\*"  # 7: *italic*
+  r"|(__)([^_]+?)__" # 5: __bold__
+  r"|(\*)([^*]+?)\*" # 7: *italic*
   r"|(_)([^_]+?)_" # 9: _italic_
   r"|(~~)([^~]+?)~~" # 11: ~~strike~~
   r"|(\[)([^\]]+?)(\])(\()([^)]+?)(\))", # 13: [text](url)
 )
 _MD_INLINE_GROUPS = [
   (1, "code", False),
-  (3, None, True),    # **bold**
-  (5, None, True),    # __bold__
-  (7, None, False),   # *italic*
-  (9, None, False),   # _italic_
-  (11, None, False),  # ~~strike~~
+  (3, None, True), # **bold**
+  (5, None, True), # __bold__
+  (7, None, False), # *italic*
+  (9, None, False), # _italic_
+  (11, None, False), # ~~strike~~
   (13, "link", False),
 ]
 
@@ -203,8 +197,8 @@ def highlight_code(
     theme: Pygments style name (e.g. `"default"`, `"friendly"`, `"github-dark"`).
 
   Returns:
-    `list[list[RichSegment]]` - outer = source lines, inner = colored spans;
-    or `None` if pygments is unavailable or the language is unknown.
+    Colored spans of each source line,
+    or `None` without pygments and for a language it does not know.
   """
   if not lang: return None
   # Pygments md lexer is buggy (see `_MD_BLOCKS`/`_highlight_md` above).

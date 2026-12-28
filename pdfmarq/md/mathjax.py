@@ -13,8 +13,8 @@ svglib does not reproduce that coordinate system,
 and the brace arrives in pieces scattered over its label.
 Flattening the geometry to absolute coordinates removes the question.
 
-Needs Node plus global npm packages, the same shape as the mermaid backend -
-MathJax itself and one package per typeface:
+Needs Node and global npm packages, as the mermaid backend does:
+MathJax itself and one package per typeface.
 
   npm install -g mathjax @mathjax/mathjax-newcm-font
 
@@ -38,13 +38,13 @@ _TIMEOUT_S = 180
 # MathJax lays out in thousandths of an em, with y=0 on the text baseline.
 _UNITS_PER_EM = 1000.0
 
-# New Computer Modern carries a smaller x-height than a text sans face -
-# 0.453 em against 0.516 em for IBM Plex Sans -
+# New Computer Modern has a smaller x-height than a sans text face,
+# 0.453em against 0.516em of IBM Plex Sans,
 # so a formula set at the body's nominal size reads a step too small beside it.
-# Matching x-heights is what makes the two look like one typeface decision.
+# Matching x-heights make the two look like one typeface decision.
 OPTICAL_SCALE = 0.516 / 0.453
 
-# Font packages MathJax ships, best symbol coverage first - the order a picker offers them in.
+# Font packages MathJax ships, best symbol coverage first, the order a picker offers them in.
 # Two are left out for lacking glyphs a technical document reaches for:
 # `tex` has no stretchable brace, so `\underbrace` comes out broken,
 # and Fira Math misses twenty-one symbols.
@@ -159,7 +159,7 @@ def resolve_font(font:str|None) -> str:
 
 #------------------------------------------------------------------------------------- Render batch
 
-# A glyph the chosen font has no outline for arrives as a `<text>` element in a system face -
+# A glyph the chosen font has no outline for arrives as a `<text>` element in a system face,
 # which reportlab then draws as an empty box, since it has no such font either.
 _GAP_RE = re.compile(r"<text\b")
 

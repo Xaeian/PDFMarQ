@@ -32,7 +32,7 @@ _LINK_RECT_DESCENT = 0.25   # link clickable rect: depth below baseline
 _LINK_RECT_ASCENT = 0.85    # link clickable rect: height above baseline
 _UNDERLINE_OFFSET_PT = 1.0  # underline distance below baseline (pt, size-independent)
 
-# Inline-code shaded background padding (pt - not font-size relative).
+# Shaded background of inline code, in pt whatever the font size
 _BG_INNER_PAD_PT = 2.5  # bg rect extends this far past glyphs
 _BG_OUTER_GAP_PT = 1.2  # extra gap between bg rect and adjacent text
 # Total horizontal overhead a single inline-code run draws on top of its glyph width:
@@ -136,7 +136,7 @@ class RichText:
   """
   segments: list[RichSegment]
   width_mm: float
-  align: str = Align.LEFT # L, C, R or J, whose lines resize their spaces to fill the width
+  align: str = Align.LEFT # `J` resizes the spaces of a line to fill the width
   line_gap: float = 1.45 # a line's height, of its largest size
   indent_mm: float = 0 # how far in the first line starts, as a paragraph of a book
   preserve_leading_space: bool = False # spaces opening a line kept, as code keeps its indent
@@ -172,7 +172,7 @@ def _tokenize(segments:list[RichSegment], metrics) -> list[_Word]:
     # `break_line` flag emits a hard break before the segment's content.
     if seg.break_line:
       words.append(_Word("", seg, 0, is_space=False, is_break=True))
-    # Math segment - single atomic word (no splitting on spaces)
+    # A formula is one word, never split on spaces
     if seg.math_drawing is not None:
       words.append(_Word("", seg, seg.math_width_pt, is_space=False))
       continue
@@ -181,7 +181,7 @@ def _tokenize(segments:list[RichSegment], metrics) -> list[_Word]:
       continue
     eff_size = _effective_size(seg)
     font_name = metrics.font_name(seg.family, seg.mode)
-    # a no-break space binds the words around it, as `w\u00a0domu` in Polish text
+    # A no-break space binds the words around it, as `w\u00a0domu` in Polish text
     for part in re.findall(r"(?:\S|\u00a0)+|[^\S\u00a0]+", seg.text):
       part = fit_glyphs(part, font_name)
       w = _text_pt(part, seg, eff_size, metrics)
@@ -316,7 +316,7 @@ def _advance_pt(prev:_Word|None, word:_Word) -> float:
   Width `word` adds to a line right after `prev`, which is `None` at line start.
   Its glyphs, plus the run padding when it opens a new visual run.
   """
-  # most neighbours come from one segment, and an identity check spares building two keys
+  # Most neighbours come from one segment, and an identity check spares building two keys
   if prev is not None and (prev.seg is word.seg or _run_key(prev.seg) == _run_key(word.seg)):
     return word.width_pt
   return word.width_pt + _run_pad_pt(word.seg)
@@ -342,7 +342,7 @@ def _units(words:list[_Word]) -> list[list[_Word]]:
   units: list[list[_Word]] = []
   for w in words:
     last = units[-1][-1] if units else None
-    # a bound space, waiting for the word it joins to the one before it
+    # A bound space, waiting for the word it joins to the one before it
     waiting = len(units) > 1 and units[-1][0].is_space and id(units[-1][0]) in bound
     joins = last and not (w.is_break or last.is_break) and w.is_space == last.is_space
     if joins and not _is_indent(last): # a word stands apart from the indent, to be hyphenated
@@ -356,11 +356,11 @@ def _units(words:list[_Word]) -> list[list[_Word]]:
 
 #------------------------------------------------------------------------------------------ Binding
 
-# a number as text writes it: `5`, `3,5`, `1.5`
+# A number as text writes it: `5`, `3,5`, `1.5`
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-# a word after which a sentence or a clause starts: a full stop or a colon, maybe in quotes
+# A word after which a sentence or a clause starts: a full stop or a colon, maybe in quotes
 _SENTENCE_END = re.compile(r"""[.!?…:][]"”’')»]*$""")
-# the units a number keeps to: a letter after a number is one of them, never a word
+# The units a number keeps to: a letter after a number is one of them, never a word
 _UNITS = frozenset((
   "s", "ms", "µs", "us", "ns", "min", "h",
   "V", "mV", "kV", "A", "mA", "µA", "W", "mW", "kW", "Wh", "kWh",
@@ -369,9 +369,9 @@ _UNITS = frozenset((
   "m", "mm", "cm", "km", "µm", "nm", "g", "kg", "mg", "t", "l", "ml",
   "N", "J", "Pa", "kPa", "bar", "K", "°C", "%", "pt", "px", "rpm",
 ))
-# brackets and quotes a word may open with, as `(w` or `„w`
+# Brackets and quotes a word may open with, as `(w` or `„w`
 _OPENERS = "([„«'" + '"'
-# a formula, a picture or code within a word, which is neither a letter nor a number
+# A formula, a picture or code within a word, which is neither a letter nor a number
 _OBJECT = chr(0xFFFC)
 
 def binds(before:str|None, word:str, after:str, letters:str) -> bool:
@@ -606,7 +606,7 @@ def _line_box(line:list[_Word], line_gap:float, metrics) -> tuple[float, float]:
   The line is `line_gap` times its largest size tall, with its letters in the middle:
   from the top of the tallest capital to the bottom of the deepest descender,
   as `TextMetrics.letter_span` measures them for each face on the line.
-  A drawing - a formula, an emoji - carries its own extent,
+  A drawing, as a formula or an emoji, carries its own extent,
   and a big operator with limits stands several times taller than the size it was rendered at.
 
   A drawing that fits inside the text box leaves the box alone,
@@ -720,8 +720,7 @@ def render_rich(
     lines = lines[first_line:end]
   # One warning per block: every window shares the same wrap result.
   if wrapped.overflow and not first_line:
-    # Wrap width too narrow for even a single glyph after force-break.
-    # Pathological - surface it so callers know the column is unusable.
+    # Too narrow for a single glyph, even after a forced break
     warnings.warn(
       f"render_rich: wrap width {width_mm:.1f}mm too narrow for one glyph; "
       "content extends past the right edge",
@@ -730,7 +729,7 @@ def render_rich(
   # Absolute canvas coords for top-left of text block
   x_base_mm = pdf.margin_left + x_mm
   y_top_mm = pdf.page_height - pdf.margin_top - y_mm
-  current_top_mm = y_top_mm # canvas y (grows up) - top of next line
+  current_top_mm = y_top_mm # canvas `y`, growing up: the top of the next line
   total_used_mm = 0
   for index, line in enumerate(lines, first_line):
     if not line:
@@ -753,8 +752,7 @@ def render_rich(
       x_offset_pt = width_pt - line_w_pt
     else:
       x_offset_pt = 0
-      # every line tightened to take a word fits;
-      # the last and hard-broken ones stay left
+      # Every line tightened to take a word fits, the last and hard-broken ones stay left
       extra_pt = width_pt - line_w_pt
       fills = extra_pt < 0 or index != last and index not in wrapped.hard
       if text.align == Align.JUSTIFY and fills: ratio = _justify_ratio(line, extra_pt)
@@ -767,7 +765,7 @@ def render_rich(
       # breathing room around a formula, or the inline-code rect with its outer gap.
       pad_pt = _run_pad_pt(rseg) / 2
       cursor_x_pt += pad_pt
-      # Math run - draw vector formula, not text
+      # A formula is drawn as vectors, not text
       if rseg.math_drawing is not None:
         try:
           # Vertical alignment: match text baseline to formula baseline
@@ -779,7 +777,7 @@ def render_rich(
         continue
       run_start_pt = cursor_x_pt
       run_width_pt = sum(_spaced_width(w, ratio) for w in run)
-      # Background (inline code) - rounded rect, reaching `_BG_INNER_PAD_PT` past the glyphs
+      # Background of inline code, reaching `_BG_INNER_PAD_PT` past the glyphs
       if rseg.bg_color is not None:
         canvas.setFillColor(Color(*rseg.bg_color[:3]))
         bg_y_pt = baseline_canvas_y_pt - rseg.size * _BG_DESCENT_RATIO
@@ -790,8 +788,7 @@ def render_rich(
           radius=bg_h_pt * _BG_CORNER_RATIO,
           stroke=0, fill=1,
         )
-      # Text - each word in the run (font is the same within a run).
-      # Super/subscript shifts the baseline and renders at scaled size.
+      # One font for the whole run; superscript and subscript shift the baseline and scale the size
       eff_size = _effective_size(rseg)
       if rseg.superscript:
         word_baseline_pt = baseline_canvas_y_pt + rseg.size * _SUP_BASELINE_RATIO
@@ -818,7 +815,7 @@ def render_rich(
         canvas.setLineWidth(0.5)
         sy = baseline_canvas_y_pt + rseg.size * _STRIKE_Y_RATIO
         canvas.line(run_start_pt, sy, run_start_pt + run_width_pt, sy)
-      # Clickable link rect - external URL or internal PDF bookmark
+      # The link's clickable box, for a URL or for a bookmark of this PDF
       if rseg.link_url or rseg.link_target:
         rect = (
           run_start_pt,
@@ -922,7 +919,7 @@ def split_rich(pdf, text:RichText, lines:int) -> list[RichSegment]:
   ended = sum(1 for line in wrapped.hard if line < lines) # hard breaks that end the first lines
   blank = [k for k, w in enumerate(words[:at]) if w.is_break][ended:] # empty lines after the cut
   lead = words[blank[0]:at] if blank else []
-  # a word cut at a line end goes on whole from the cut
+  # A word cut at a line end goes on whole from the cut
   rest = [replace(source, text=source.text[first.start:])] if first.origin else [source]
   return _rejoin(lead + rest + words[at + 1:])
 
@@ -961,7 +958,7 @@ def drop_cap(
   or a picture, which the caller then sets as usual.
   """
   segments = text.segments
-  # a formula or a picture opening the text holds no letter, and one after it is mid-sentence
+  # A formula or a picture opening the text holds no letter, and one after it is mid-sentence
   at = next((k for k, s in enumerate(segments)
     if s.text.strip() or s.math_drawing is not None), None)
   if at is None or segments[at].math_drawing is not None: return False
@@ -976,14 +973,14 @@ def drop_cap(
   metrics = pdf.metrics
   line_pt = seg.size * text.line_gap
   cap_pt, _ = metrics.letter_span(seg.family, seg.mode, seg.size)
-  # the letter's capital reaches from the capitals of the first line to the last baseline
+  # The letter's capital reaches from the capitals of the first line to the last baseline
   size = ((lines - 1) * line_pt + cap_pt) / (cap_pt / seg.size)
   drop = metrics.text_width(letter, seg.family, seg.mode, size) / MM_TO_PT + gap_mm
-  # the lines beside the letter and the rest under it open with no indent of their own
+  # The lines beside the letter and the rest under it open with no indent of their own
   beside = replace(text, segments=segments, width_mm=text.width_mm - drop, indent_mm=0)
   line_mm = line_pt / MM_TO_PT
   beside_lines = len(wrap_line_heights(pdf, beside))
-  # the letter's lines and one more
+  # The letter's lines and one more
   pdf.keep(_in_unit(pdf, max(lines, min(beside_lines, lines + 1)) * line_mm))
   y = pdf.y
   ascent, _ = _line_box([_Word("", seg, 0, False)], text.line_gap, metrics) # a line of its face
@@ -994,7 +991,7 @@ def drop_cap(
   canvas.drawString((pdf.margin_left + x_mm) * MM_TO_PT,
     (pdf.page_height - pdf.margin_top) * MM_TO_PT - baseline, letter)
   used = render_rich(pdf, beside, x_mm + drop, y, max_lines=lines)
-  # a short paragraph still clears the letter
+  # A short paragraph still clears the letter
   pdf.cursor(_in_unit(pdf, x_mm), _in_unit(pdf, y + max(used, lines * line_mm)))
   rest = split_rich(pdf, beside, lines)
   if rest: flow_rich(pdf, replace(text, segments=rest, indent_mm=0), x_mm, min_lines=min_lines)
