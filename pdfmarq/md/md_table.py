@@ -12,13 +12,12 @@ A table longer than a page splits, repeating the header on each continuation pag
 The header needs at least 2 body rows beside it, or it moves to a new page first,
 and a heading above the table keeps that much room under it, so the two move together.
 """
-import warnings
 from typing import NamedTuple
 from markdown_it.token import Token
 from ..inline import RichSegment, RichText, render_rich, measure_rich, measure_extent
 from ..constants import Align, MM_TO_PT
 from ..utils import smaller_size
-from ..warn import caller_level
+from ..warn import warn_user
 from .md_images import (
   load_image_info, size_cell, cell_intrinsic_w_mm, ImageInfo,
 )
@@ -259,9 +258,7 @@ class TableMixin:
 
   def _table_lead(self, tokens:list[Token], start:int) -> float:
     """Room (mm) the table at `start` needs to begin in a frame: its header and first rows."""
-    with warnings.catch_warnings():
-      warnings.simplefilter("ignore") # the table warns once, when it is drawn
-      return self._lay_table(*self._table_cells(tokens, start)[:3]).lead
+    return self._lay_table(*self._table_cells(tokens, start)[:3]).lead
 
   def _table_cells(
     self, tokens:list[Token], start:int,
@@ -519,10 +516,9 @@ class TableMixin:
     # One text whether measured off the page or drawn, so it reads once
     if words > total_w + _SQUEEZE_SLACK_MM:
       self._squeezed = True
-      warnings.warn(f"a table {words:.0f}mm wide at its longest words gets {total_w:.0f}mm, "
+      warn_user(f"a table {words:.0f}mm wide at its longest words gets {total_w:.0f}mm, "
         "so words break inside its cells; "
-        "in columns `<!-- group wide -->` sets it across the page",
-        RuntimeWarning, stacklevel=caller_level())
+        "in columns `<!-- group wide -->` sets it across the page")
     return _layout_columns(rows, ncols, total_w, h_pad, line_h, s.cell_image_balance_bias)
 
   #--------------------------------------------------------------------------------- Chunk renderer

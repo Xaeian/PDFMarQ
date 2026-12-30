@@ -11,6 +11,7 @@ Content is pre-measured so the blockquote fits on one page when possible.
 from markdown_it.token import Token
 import copy, re
 from ..inline import RichSegment, RichText, render_rich, measure_rich
+from ..warn import measuring
 from ..constants import MM_TO_PT
 
 #------------------------------------------------------------------------------------ Callout types
@@ -77,7 +78,7 @@ class BlockquoteMixin:
     for tk in quote[1:last]:
       if tk.type == "inline":
         try:
-          segs = self.segments(tk, self._body_base())
+          with measuring(): segs = self.segments(tk, self._body_base())
           text = RichText(segs, content_w_mm, self._para_align(), s.line_height)
           h = measure_rich(self.pdf, text)
         except Exception:

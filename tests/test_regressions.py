@@ -672,6 +672,39 @@ class TestMathJaxFonts(unittest.TestCase):
         self.assertIsNotNone(svg)
         self.assertIsNone(re.search(r"<text\b", svg))
 
+  def test_a_wrong_formula_is_an_error_in_the_words_of_mathjax(self):
+    from unittest import mock
+    from pdfmarq.md.mathjax import render
+    wrong = {
+      r"\nosuchcommand{x}": "Undefined control sequence",
+      r"\frac{a}{": "Missing close brace",
+    }
+    with tempfile.TemporaryDirectory() as folder:
+      with mock.patch.dict(os.environ, MARQ_CACHE_DIR=folder):
+        for tex, words in wrong.items():
+          for _ in range(2): # drawn, then found kept
+            with self.assertRaisesRegex(ValueError, words): render(tex)
+
+  def test_no_formula_changes_another_drawn_with_it(self):
+    from unittest import mock
+    from pdfmarq.md.mathjax import _WRONG, render_batch
+    # What a formula leaves in MathJax, and one that would read it
+    pairs = (
+      (r"\def\pi{3}\pi", r"2 \pi r"),
+      (r"\newcommand{\R}{\mathbb{R}}\R", r"x \in \R"),
+      (r"\label{a}x", r"\label{a}y"),
+      (r"\definecolor{red}{rgb}{0,1,0}\color{red}x", r"\color{red}y"),
+      (r"\require{physics}\abs{x}", r"\abs{y}"),
+      ("\\text{a\u2028b}", "1 = 1"),
+    )
+    jobs = [(tex, False) for pair in pairs for tex in pair]
+    drawn = []
+    for order in (jobs, jobs[::-1]):
+      _WRONG.clear()
+      with tempfile.TemporaryDirectory() as folder:
+        with mock.patch.dict(os.environ, MARQ_CACHE_DIR=folder): drawn.append(render_batch(order))
+    self.assertEqual(*drawn)
+
   def test_a_missing_font_falls_back_with_a_warning(self):
     from pdfmarq.md.mathjax import DEFAULT_FONT, resolve_font
     with warnings.catch_warnings(record=True) as caught:
@@ -728,7 +761,7 @@ class TestMathBlockWidth(TempPDFCase):
   """
   # No line break, no unsupported command, just longer than the column,
   # which for A4 with default margins is a bit under 482pt.
-  WIDE = "$$\n" + " + ".join(r"\frac{V_{%d}}{R_{%d}}" % (i, i) for i in range(22)) + "\n$$\n"
+  WIDE = "$$\n" + " + ".join(r"\frac{V_{%d}}{R_{%d}}" % (i, i) for i in range(30)) + "\n$$\n"
 
   def ink_outside_page(self, path:str) -> int:
     doc = pymupdf.open(path)

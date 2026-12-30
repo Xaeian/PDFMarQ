@@ -18,7 +18,7 @@ Both are drawn from these frontmatter keys, all optional:
 """
 from reportlab.lib.colors import Color
 from ..inline import RichSegment, RichText, render_rich, measure_rich
-from ..graphics import draw_svg, image_aspect
+from ..graphics import draw_image, draw_svg, image_aspect
 from ..constants import MM_TO_PT, Align
 from ..utils import format_date
 from ..md import byline
@@ -343,8 +343,7 @@ class Banner:
       if logo_path.lower().endswith(".svg"):
         draw_svg(c, logo_path, cursor_x, img_y_pt, logo_w_pt, logo_h_pt)
       else:
-        c.drawImage(logo_path, cursor_x, img_y_pt, width=logo_w_pt, height=logo_h_pt,
-          mask="auto", preserveAspectRatio=True)
+        draw_image(c, logo_path, cursor_x, img_y_pt, logo_w_pt, logo_h_pt)
       cursor_x += logo_w_pt + 4
     text_x = cursor_x
     if doc_id: # top line, in mono on a light grey rounded background

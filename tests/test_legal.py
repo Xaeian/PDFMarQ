@@ -1,6 +1,6 @@
 # tests/test_legal.py
 
-"""`pdfmarq.legal`: letter header, signing lines, attachments, columns, the md2paper contract."""
+"""`pdfmarq.legal`: letter header, signing lines, attachments, columns, the public API."""
 
 import dataclasses, inspect, io, warnings
 import pytest
@@ -82,7 +82,7 @@ def clauses():
       f"## §{i}. Clause {i}\n\n" + lengthy * 2 for i in range(1, count + 1))
   return make
 
-#-------------------------------------------------------------------------------- md2paper contract
+#--------------------------------------------------------------------------------------- Public API
 
 def md_to_pdf_matches_the_paper_signature():
   def params(f) -> list[tuple]:

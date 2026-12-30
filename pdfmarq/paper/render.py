@@ -91,7 +91,7 @@ def _into(
   # Warns only when the page-1 banner would have shown the logo
   banner = None
   if fm and (style.banner or style.banner_compact):
-    banner = Banner(pdf, style, fm, renderer.frontmatter_file(fm, "logo", warn=style.banner))
+    banner = Banner(pdf, style, fm, renderer.frontmatter_picture(fm, "logo", warn=style.banner))
   _draw(pdf, renderer, style, md_text, banner, ends)
 
 def _checked(style) -> PaperStyle:

@@ -16,11 +16,11 @@ which inline placement needs.
 
 __extras__ = ("math", ["matplotlib"])
 
-import io, re, warnings
+import io, re
 from dataclasses import dataclass
 from pathlib import Path
 from svglib.svglib import svg2rlg
-from ..warn import warn_missing
+from ..warn import warn_user, warn_missing
 from ..fonts import is_builtin
 from . import mathjax
 
@@ -125,12 +125,11 @@ def _warn_fallback(fontset:str, reason:str) -> None:
   The fallback is a different typeface from the document body,
   which is obvious in the output and impossible to explain without this line.
   """
-  warnings.warn(
+  warn_user(
     f"math_fontset={fontset!r} could not be loaded ({reason}); formulas "
     f"render in stixsans and will not match the body font. Expected "
     f"<font_dir>/{fontset}/{fontset}-Regular.ttf, or name a matplotlib "
     f"preset: {', '.join(sorted(_PRESETS))}.",
-    RuntimeWarning, stacklevel=3,
   )
 
 def _face_spec(
@@ -296,7 +295,7 @@ def render_math_svg(
 
   Returns:
     `reportlab.graphics.shapes.Drawing` object with `.width` and `.height` in points.
-    Returns `None` if matplotlib is unavailable or the formula fails to parse.
+    Returns `None` with a warning if matplotlib is unavailable or the formula fails to parse.
   """
   drawing, _ = render_math_svg_with_baseline(
     formula, fontsize=fontsize, color=color, config=config,
@@ -318,7 +317,8 @@ def render_with_mathjax(
   MathJax sets formulas in New Computer Modern and covers the LaTeX that mathtext does not:
   `\\underbrace` with its label, `\\begin{cases}`, stretchable delimiters.
   Returns `(None, 0)` when Node or the packages are missing,
-  which leaves the caller on the mathtext path.
+  which leaves the caller on the mathtext path,
+  and raises `ValueError` for a formula MathJax finds wrong.
   """
   if not mathjax.available(): return None, 0
   svg = mathjax.render(formula.strip(), display=display, font=font)
@@ -348,12 +348,17 @@ def render_math_svg_with_baseline(
   MathJax understands more LaTeX;
   mathtext needs no Node and runs in-process.
 
-  Returns `(drawing, baseline_from_bottom_pt)` or `(None, 0)` on failure.
+  Returns `(drawing, baseline_from_bottom_pt)` or `(None, 0)` with a warning on failure.
   """
+  why = "" # what MathJax finds wrong, told before the words of mathtext, which reads less LaTeX
   if engine in ("auto", "mathjax"):
-    drawing, baseline = render_with_mathjax(
-      formula, fontsize=fontsize, color=color, display=display, font=font)
-    if drawing is not None or engine == "mathjax": return drawing, baseline
+    try:
+      drawing, baseline = render_with_mathjax(
+        formula, fontsize=fontsize, color=color, display=display, font=font)
+      if drawing is not None: return drawing, baseline
+    except ValueError as e:
+      why = str(e)
+    if engine == "mathjax": return _left_as_code(formula, why or "MathJax gave no drawing")
   if not _HAS_MATPLOTLIB:
     warn_missing("matplotlib", "matplotlib", "math formulas without MathJax")
     return None, 0
@@ -388,5 +393,12 @@ def render_math_svg_with_baseline(
     buf.seek(0)
     drawing = svg2rlg(buf)
     return drawing, baseline_from_bottom_pt
-  except Exception:
-    return None, 0 # math is optional: the caller falls back to plain text
+  except Exception as e:
+    # The last line of mathtext reads `ParseFatalException: Unknown symbol: \foo, found '\' ...`
+    said = str(e).strip().split("\n")[-1].rpartition("Exception: ")[2].split(", found ")[0]
+    return _left_as_code(formula, why or said[:80])
+
+def _left_as_code(formula:str, why:str) -> tuple[None, int]:
+  """Say that `formula` goes out as its source: no drawing of it, no baseline."""
+  warn_user(f"formula `{' '.join(formula.split())[:60]}` left as code: {why}")
+  return None, 0

@@ -398,11 +398,25 @@ def image_sizing_is_identical():
   import inspect
   import pdfmarq.md.md_images as pdf_mod
   import docmarq.md.image_utils as doc_mod
-  for name in ("ImageInfo", "load_image_info", "_load_svg_dims", "_load_raster_dims",
+  import pdfmarq.graphics, docmarq.images
+  for name in ("exif_turn", "seen_size"):
+    pdf_src = inspect.getsource(getattr(pdfmarq.graphics, name))
+    assert pdf_src == inspect.getsource(getattr(docmarq.images, name)), f"{name} drifted"
+  for name in ("ImageInfo", "load_image_info", "_load_dims", "_load_svg_dims", "_load_raster_dims",
       "apply_dsl", "size_inline", "cell_intrinsic_w_mm", "size_cell", "_clamp_no_upscale",
-      "_explicit"):
+      "_explicit", "warn_lost_image"):
     pdf_src = inspect.getsource(getattr(pdf_mod, name))
     assert pdf_src == inspect.getsource(getattr(doc_mod, name)), f"{name} drifted"
+
+def diagrams_are_kept_as_one():
+  # A diagram drawn for the PDF of a document is found by its DOCX, and the other way round
+  import pdfmarq.md.cache as pdf_cache, docmarq.md.cache as doc_cache
+  import pdfmarq.md.mermaid as pdf_mermaid, docmarq.md.mermaid as doc_mermaid
+  sources = [Path(module.__file__).read_text(encoding="utf-8").split("\n", 1)[1]
+    for module in (pdf_cache, doc_cache)] # all but the line naming the file
+  assert sources[0] == sources[1]
+  diagram = ("flowchart LR\nA-->B", "default", "transparent", 3, Path("Vera-Regular.ttf"), "mmdc")
+  assert pdf_mermaid._cache_key(*diagram) == doc_mermaid._cache_key(*diagram)
 
 def svg_markers_are_identical():
   # Both packages expand arrowheads with one module, so an arrow ends alike in both
@@ -435,6 +449,7 @@ def round_two_helpers_are_identical():
   same(pdf_fm, doc_fm, "_text_loader")
   same(pdf_utils, doc_utils, "format_date")
   same(pdf_warn, doc_warn, "caller_level", ("pdfmarq", "docmarq"))
+  same(pdf_warn, doc_warn, "warn_user")
   same(pdf_legal, doc_legal, "_checked", ("pdfmarq", "docmarq"),
     ("anything is drawn", "a word is written"))
 

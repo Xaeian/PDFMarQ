@@ -11,6 +11,7 @@ Definition list: `Term` (bold) above `: definition` (indented).
 
 from markdown_it.token import Token
 from ..inline import RichSegment, RichText, render_rich, measure_rich, flow_rich
+from ..warn import measuring
 from ..utils import smaller_size
 from .md_blocks import FLOW_MIN_LINES
 
@@ -36,7 +37,8 @@ class FootnotesMixin:
     # so the bibliography reads at the same relative weight in both formats.
     biblio_pt = smaller_size(s.body_size)
     first = next((k for k in range(start + 1, end) if tokens[k].type == "footnote_open"), None)
-    entry = None if first is None else self._entry(tokens, first, end, biblio_pt)[1]
+    with measuring():
+      entry = None if first is None else self._entry(tokens, first, end, biblio_pt)[1]
     lead = 0 if entry is None else measure_rich(self.pdf, entry) # the first entry
     if start > 0 and tokens[start - 1].type == "heading_close":
       pass # the author's own title, its level and its word, right above the entries

@@ -263,7 +263,11 @@ def fonts_are_read_once_per_process(tmp_path, monkeypatch):
   import pdfmarq.fonts as fonts
   read = []
   real = fonts.TTFont
-  monkeypatch.setattr(fonts, "TTFont", lambda name, path: read.append(path) or real(name, path))
+  def ttf(*file):
+    font = real(*file) # a face the system lacks raises: nothing read
+    read.append(file)
+    return font
+  monkeypatch.setattr(fonts, "TTFont", ttf)
   monkeypatch.setattr(fonts, "_TTF", {})
   for i in range(3):
     md_to_pdf("Letters ą ę `code`.\n", str(tmp_path / f"{i}.pdf"))

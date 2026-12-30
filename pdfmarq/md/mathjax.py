@@ -24,14 +24,16 @@ MathJax itself and one package per typeface.
 
 __extras__ = ("mathjax", [])
 
-import functools, hashlib, io, json, os, re, shutil, subprocess, warnings
+import functools, hashlib, io, json, os, re, shutil, subprocess
 from pathlib import Path
 from svglib.svglib import svg2rlg
+from ..warn import warn_once
+from .cache import cache_file, keep
 from .svgflat import flatten
 
 #-------------------------------------------------------------------------------------------- Cache
 
-_CACHE_DIR = Path.home() / ".cache" / "marq" / "mathjax"
+_WRONG: dict = {} # formula → what MathJax finds wrong with it, for this process
 _DRIVER = Path(__file__).with_name("tex2svg.mjs")
 _TIMEOUT_S = 180
 
@@ -81,8 +83,7 @@ def _cache_path(tex:str, display:bool, font:str) -> Path:
   """
   payload = f"{_driver_key()}\x00{font}\x00{display}\x00{tex}".encode("utf-8")
   key = hashlib.sha1(payload).hexdigest()[:16]
-  _CACHE_DIR.mkdir(parents=True, exist_ok=True)
-  return _CACHE_DIR / f"{key}.svg"
+  return cache_file("mathjax", f"{key}.svg")
 
 #------------------------------------------------------------------------------------- Availability
 
@@ -131,8 +132,6 @@ def installed_fonts() -> tuple[str, ...]:
   if root is None: return ()
   return tuple(f for f in FONTS if (Path(root) / _package(f)).is_dir())
 
-_WARNED: set = set()
-
 def resolve_font(font:str|None) -> str:
   """
   The font to render with: the one asked for when its package is there.
@@ -144,17 +143,10 @@ def resolve_font(font:str|None) -> str:
   fonts = installed_fonts()
   if not fonts: return DEFAULT_FONT
   if font in fonts: return font
-  if font not in _WARNED:
-    _WARNED.add(font)
-    if font in FONTS:
-      detail = (f"{_package(font)} is not installed - "
-        f"npm install -g {_package(font)}")
-    else:
-      detail = f"not one of {', '.join(FONTS)}"
-    warnings.warn(
-      f"math_font={font!r} unavailable, formulas use {DEFAULT_FONT!r}: {detail}",
-      RuntimeWarning, stacklevel=3,
-    )
+  detail = (f"install it with: npm install -g {_package(font)}" if font in FONTS
+    else f"not one of {', '.join(FONTS)}")
+  warn_once(("math_font", font),
+    f"math_font={font!r} unavailable, formulas use {DEFAULT_FONT!r}: {detail}")
   return DEFAULT_FONT
 
 #------------------------------------------------------------------------------------- Render batch
@@ -166,31 +158,28 @@ _GAP_RE = re.compile(r"<text\b")
 def _render(jobs:list[tuple[str, bool]], font:str) -> dict[tuple[str, bool], str]:
   """
   One Node process for the whole list: startup costs more than the formulas do.
-  Results are cached on disk as they arrive.
+  Results are cached on disk as they arrive, and what MathJax finds wrong goes to `_WRONG`.
   """
   root = node_modules_root()
   if root is None: return {}
-  payload = "\n".join(
-    json.dumps({"tex": tex, "display": display}) for tex, display in jobs)
+  asked = json.dumps([{"tex": tex, "display": display} for tex, display in jobs])
   try:
     result = subprocess.run(
       ["node", str(_DRIVER), root, _component(font)],
-      input=payload, capture_output=True, text=True, encoding="utf-8",
+      input=asked, capture_output=True, text=True, encoding="utf-8",
       timeout=_TIMEOUT_S,
     )
+    answers = json.loads(result.stdout)
   except Exception:
     return {}
   out: dict[tuple[str, bool], str] = {}
-  lines = [l for l in (result.stdout or "").splitlines() if l.strip()]
-  for job, line in zip(jobs, lines):
-    try:
-      svg = json.loads(line).get("svg")
-    except ValueError:
+  for job, answer in zip(jobs, answers):
+    if "svg" not in answer:
+      _WRONG[job] = answer["error"]
       continue
-    if not svg: continue
-    out[job] = svg
+    out[job] = answer["svg"]
     try:
-      _cache_path(*job, font).write_text(svg, encoding="utf-8")
+      keep(_cache_path(*job, font), out[job].encode("utf-8"))
     except OSError:
       pass # a cache that cannot be written just costs the next render
   return out
@@ -211,37 +200,30 @@ def render_batch(
   out: dict[tuple[str, bool], str] = {}
   missing: list[tuple[str, bool]] = []
   for job in dict.fromkeys(jobs):
-    path = _cache_path(*job, font)
-    if path.is_file():
-      try:
-        out[job] = path.read_text(encoding="utf-8")
-        continue
-      except OSError:
-        pass
-    missing.append(job)
+    if job in _WRONG: continue
+    try:
+      out[job] = _cache_path(*job, font).read_text(encoding="utf-8")
+    except OSError:
+      missing.append(job)
   if missing:
     out.update(_render(missing, font))
   if font == DEFAULT_FONT: return out
   gaps = [job for job, svg in out.items() if _GAP_RE.search(svg)]
   if not gaps: return out
-  _warn_gap(font, len(gaps))
+  warn_once(("math_gap", font), f"math_font={font!r} has no glyph for {len(gaps)} formula(s); "
+    f"those are set in {DEFAULT_FONT!r}")
   out.update(render_batch(gaps, DEFAULT_FONT))
   return out
 
-def _warn_gap(font:str, count:int) -> None:
-  """Say once per font that formulas moved to the default typeface."""
-  if font in _WARNED_GAP: return
-  _WARNED_GAP.add(font)
-  warnings.warn(
-    f"math_font={font!r} has no glyph for {count} formula(s); "
-    f"those are set in {DEFAULT_FONT!r}", RuntimeWarning, stacklevel=3)
-
-_WARNED_GAP: set = set()
-
 def render(tex:str, display:bool=False, font:str|None=None) -> str|None:
-  """SVG for one formula, or `None` when MathJax cannot produce it."""
+  """
+  SVG for one formula, `None` when MathJax gave no answer.
+  One it finds wrong raises `ValueError` with its words.
+  """
   job = (tex, display)
-  return render_batch([job], font).get(job)
+  svg = render_batch([job], font).get(job)
+  if job in _WRONG: raise ValueError(_WRONG[job])
+  return svg
 
 #----------------------------------------------------------------------------------------- Geometry
 

@@ -25,7 +25,7 @@ Example:
 
 __extras__ = ("markdown", ["markdown-it-py"])
 
-import io, os, warnings
+import io, os
 try:
   from markdown_it import MarkdownIt
   from markdown_it.token import Token
@@ -48,10 +48,11 @@ from .md_blockquote import BlockquoteMixin
 from .md_table import TableMixin
 from .md_footnotes import FootnotesMixin
 from .md_frontmatter import split_frontmatter
+from .md_images import load_image_info, warn_lost_image
 from .md_plugins import sup_plugin, mark_plugin
-from ..warn import caller_level, warn_missing
+from ..warn import measuring, warn_missing, warn_user
 from ..inline import hyphenator
-from . import md_html
+from . import mathjax, md_html
 
 _OFF_PAGE_SIDE_MM = 10 # margin of an off-page sheet, which heights do not depend on
 _OFF_PAGE_TALL_MM = 5000 # an off-page sheet taller than any part it measures
@@ -59,6 +60,17 @@ _START_LINES = 3 # with room for fewer lines of text, columns start on the next 
 _HOLE_LINES = 7 # a wide figure set in place under its text leaves no taller hole over it
 _MOVED_MM = 0.5 # text an `on_new_page` moved down further than this misses the measure
 _BELOW_TOP_MM = 1 # where a block is measured: under the top of a frame, never at it
+
+def _formulas(tokens:list[Token]) -> list[tuple[str, bool]]:
+  """`(tex, display)` of every formula in `tokens`, as its line or block asks MathJax for it."""
+  from .math import pop_tag # loads matplotlib, so not on import
+  out = []
+  for t in tokens:
+    if t.type == "math_inline": out.append((t.content.strip(), False))
+    elif t.type == "math_block" or (t.type == "fence" and t.info.split()[:1] == ["math"]):
+      out.append((pop_tag(t.content)[0].strip(), True))
+    out += _formulas(t.children or [])
+  return out
 
 #--------------------------------------------------------------------------------- MarkdownRenderer
 
@@ -98,6 +110,7 @@ class MarkdownRenderer(
     self._after_math = False # the block set last was a formula, a sentence maybe going on under it
     self._known_slugs: set = set() # populated by `index()`
     self._slug_uses: dict = {} # slug → times used, for numbering repeats
+    self._off_page = False # whether it draws only to measure, see `off_page`
     self._anchors = "" # prefix of this document's anchor names, set by `index()`
     # Math font config is applied per-render-call (`MathFontConfig.apply()`), not at init,
     # so renderers with different fontsets don't clobber matplotlib's global rcParams mid-render.
@@ -183,18 +196,22 @@ class MarkdownRenderer(
     """
     The engine on an off-page sheet whose content area is `width` × `height` mm,
     taller than any part it measures without `height`.
-    What it draws there takes the room it takes on the page, so a layout measures with it.
+    What it draws there takes the room it takes on the page, so a layout measures with it,
+    and it warns of nothing: the page does, of what it draws itself.
     `fonts` hands over the faces a page registered, those from files of any folder included.
     """
     pdf = PDF(io.BytesIO(), width=width + 2 * _OFF_PAGE_SIDE_MM,
       height=height or _OFF_PAGE_TALL_MM, margin=(0, _OFF_PAGE_SIDE_MM), font_dir=font_dir,
       pictures=False)
     if fonts is not None: pdf.fonts.adopt(fonts)
-    return cls(pdf, style, base_dir)
+    engine = cls(pdf, style, base_dir)
+    engine._off_page = True
+    return engine
 
   def index(self, tokens:list[Token], prefix:str=""):
     """
-    Register the heading slugs of the whole document, numbering repeats from scratch.
+    Register the heading slugs of the whole document, numbering repeats from scratch,
+    and have its formulas ready, see `draw_formulas`.
 
     Once per document, before any part of it is drawn:
     a link is live only when its target is a heading here.
@@ -203,6 +220,16 @@ class MarkdownRenderer(
     self._known_slugs = self._collect_heading_slugs(tokens)
     self._slug_uses = {}
     self._anchors = prefix
+    self.draw_formulas(tokens)
+
+  def draw_formulas(self, tokens:list[Token]):
+    """
+    Draw every formula of `tokens` through one MathJax process, for the blocks to find them ready.
+    Node takes a second to start, and a formula met first in its block starts one for itself.
+    """
+    s = self.style
+    jobs = _formulas(tokens) if s.math_engine != "mathtext" else []
+    if jobs and mathjax.available(): mathjax.render_batch(jobs, s.math_font)
 
   def render_tokens(self, tokens:list[Token], style:MarkdownStyle|None=None, below:float=0):
     """
@@ -259,9 +286,13 @@ class MarkdownRenderer(
 
   def _render_tokens(self, tokens:list[Token], floats:bool=False):
     """
-    Block-level dispatcher.
+    Draw blocks one after another, quiet off the page.
     With `floats`, as a run of columns sets its own blocks, a figure may wait for a frame's top.
     """
+    with measuring(self._off_page): self._dispatch(tokens, floats)
+
+  def _dispatch(self, tokens:list[Token], floats:bool):
+    """Each block of `tokens` to the method that draws its kind."""
     notes = _notes_span(tokens) if floats else None
     i = 0
     while i < len(tokens):
@@ -290,7 +321,7 @@ class MarkdownRenderer(
             if t.markup[0] == "-": self._render_hr()
             i = close_i + 1
             continue
-        lookahead_mm = self._estimate_next_block(tokens, close_i + 1)
+        with measuring(): lookahead_mm = self._estimate_next_block(tokens, close_i + 1)
         self._render_heading(level, inline, lookahead_mm=lookahead_mm,
           next_kind=flowing_kind(tokens, close_i + 1))
         i = close_i + 1
@@ -334,10 +365,7 @@ class MarkdownRenderer(
           continue
         elif md_html.is_group_close_directive(content):
           # Stray close without a matching open.
-          warnings.warn(
-            "stray `<!-- /group -->` directive (no matching open)",
-            RuntimeWarning, stacklevel=2,
-          )
+          warn_user("stray `<!-- /group -->` directive (no matching open)")
         i += 1
       elif ttype == "table_open": i = self._render_table(tokens, i)
       elif ttype == "footnote_block_open": i = self._render_footnote_block(tokens, i)
@@ -409,8 +437,15 @@ class MarkdownRenderer(
     path = self.resolve_path(str(raw))
     if os.path.isfile(path): return path
     if warn:
-      warnings.warn(f"frontmatter `{key}: {raw}` not found (base_dir={self.base_dir}); "
-        "drawn without it", RuntimeWarning, stacklevel=caller_level())
+      warn_user(f"frontmatter `{key}: {raw}` not found (base_dir={self.base_dir}); "
+        "drawn without it")
+    return None
+
+  def frontmatter_picture(self, fm:dict, key:str, warn:bool=True) -> str|None:
+    """`frontmatter_file` for a picture, as a logo: one that does not open gives `None` as well."""
+    path = self.frontmatter_file(fm, key, warn)
+    if path is None or load_image_info(path): return path
+    if warn: warn_lost_image(str(fm[key]), path)
     return None
 
   def resolve_path(self, src:str) -> str:
@@ -432,10 +467,7 @@ class MarkdownRenderer(
     """
     close = _group_close(tokens, start)
     if close is not None: return close
-    warnings.warn(
-      "unclosed `<!-- group -->` directive - rendering to end of document",
-      RuntimeWarning, stacklevel=2,
-    )
+    warn_user("unclosed `<!-- group -->` directive, rendering to end of document")
     return len(tokens)
 
   def _group_height(self, tokens:list[Token], y:float|None=None) -> float:
@@ -576,8 +608,7 @@ class MarkdownRenderer(
     ends = probe.pdf.column_ends + [0] * (s.columns - len(probe.pdf.column_ends))
     if then and max(ends) - min(ends) > _HOLE_LINES * line: return False
     probe.pdf.columns(1)
-    with warnings.catch_warnings(): # the page warns of what it draws itself
-      warnings.simplefilter("ignore")
+    with measuring():
       probe._render_waiting(0)
       if then: probe._render_tokens(then)
     return probe.pdf.page_num == page
@@ -619,9 +650,8 @@ class MarkdownRenderer(
     drawn = pdf.page_num - first + 1
     # Fewer pages than measured come from a frame, which holds one page and warns of it itself
     if caps is not None and drawn > pages:
-      warnings.warn(f"columns measured on {pages} pages took {drawn}: "
-        "room a header takes on new pages belongs in `pdf.headroom`, which measuring knows",
-        RuntimeWarning, stacklevel=caller_level())
+      warn_user(f"columns measured on {pages} pages took {drawn}: "
+        "room a header takes on new pages belongs in `pdf.headroom`, which measuring knows")
 
   def _balance(self, run:list[Token], below:float, line:float) -> tuple[float|list|None, int]:
     """
@@ -748,9 +778,7 @@ class MarkdownRenderer(
       column = (pdf.content_width if pdf.in_columns
         else (pdf.content_width - s.column_gap * (s.columns - 1)) / s.columns)
       probe = self._probe(column)
-      with warnings.catch_warnings(): # the page warns of a table still too narrow there
-        warnings.simplefilter("ignore")
-        probe._render_tokens(block)
+      probe._render_tokens(block)
       self._measured[key] = probe._squeezed
     return self._measured[key]
 

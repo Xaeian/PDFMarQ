@@ -7,17 +7,18 @@ Each method draws one block element and advances `pdf.y` past it.
 All methods assume the caller (`_render_tokens`) has put the cursor at the block's top-left corner.
 """
 
-import re, warnings
+import re
 from markdown_it.token import Token
 from reportlab.graphics import renderPDF
-from reportlab.graphics.shapes import Drawing, Image
+from reportlab.graphics.shapes import Drawing, Group, Image
 from ..inline import (RichSegment, RichText, render_rich, measure_rich, wrap_line_heights,
   fit_lines, flow_rich)
 from ..constants import Align, MM_TO_PT
 from .md_images import (ImageDSL, ImageInfo, apply_dsl, load_image_info,
-  size_block, size_inline, parse_image_dsl)
+  size_block, size_inline, parse_image_dsl, warn_lost_image)
 from .mermaid import render_mermaid
-from ..graphics import load_svg
+from ..graphics import as_seen, load_svg
+from ..warn import warn_user
 
 #---------------------------------------------------------------------------------- Image paragraph
 
@@ -97,11 +98,8 @@ def _fit_math_width(drawing, max_w_pt:float, formula:str) -> None:
   drawing.scale(scale, scale)
   drawing.width *= scale
   drawing.height *= scale
-  warnings.warn(
-    f"block formula is {1 / scale:.1f}x wider than the column and was "
-    f"scaled to fit: {formula.strip()[:60]!r}",
-    RuntimeWarning, stacklevel=3,
-  )
+  warn_user(f"block formula is {1 / scale:.1f}x wider than the column and was "
+    f"scaled to fit: {formula.strip()[:60]!r}")
 
 #-------------------------------------------------------------------------------------- BlocksMixin
 
@@ -404,7 +402,9 @@ class BlocksMixin:
         d.add(src_drawing)
         return d
       d = Drawing(w_pt, h_pt)
-      d.add(Image(0, 0, w_pt, h_pt, src))
+      picture, matrix = as_seen(src, 0, 0, w_pt, h_pt)
+      d.add(Image(0, 0, w_pt, h_pt, picture) if matrix is None
+        else Group(Image(0, 0, 1, 1, picture), transform=matrix))
       return d
     except Exception:
       return None
@@ -414,9 +414,10 @@ class BlocksMixin:
     s = self.style
     pdf = self.pdf
     x_start = self._indent_mm
-    src = self.resolve_path(src)
-    info = load_image_info(src, attrs=attrs, alt=alt, default_dpi=s.image_dpi)
+    path = self.resolve_path(src)
+    info = load_image_info(path, attrs=attrs, alt=alt, default_dpi=s.image_dpi)
     if info is None:
+      warn_lost_image(src, path)
       base = RichSegment(
         text=f"[Image not found: {src}]",
         family=s.font_body, mode=s.italic_mode,

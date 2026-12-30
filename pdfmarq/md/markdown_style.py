@@ -119,8 +119,7 @@ class MarkdownStyle:
   table_header_thick: float = 0.5 # pt, the rule under the header row
 
   # Mermaid diagrams (```mermaid fenced blocks).
-  # Rendered via local `mmdc` CLI (Node.js) when available,
-  # falling back to mermaid.ink HTTP service.
+  # Rendered via local `mmdc` CLI (Node.js), or by the mermaid.ink HTTP service without it.
   # Set `mermaid_enable=False` to skip rendering and emit the source as a plain code block.
   mermaid_enable: bool = True
   mermaid_theme: str = "default"

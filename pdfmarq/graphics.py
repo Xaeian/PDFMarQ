@@ -2,7 +2,8 @@
 
 """Shapes, images and SVG."""
 import os
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
+from PIL import Image as PILImage
 from reportlab.lib.utils import ImageReader
 from svglib.svglib import svg2rlg, load_svg_file, SvgRenderer
 from reportlab.graphics import renderPDF
@@ -93,14 +94,67 @@ def draw_path(
 
 #------------------------------------------------------------------------------------------- Images
 
+# The matrix turning the unit square of a photo upright, by what `exif_turn` says of it
+_UPRIGHT = {
+  2: (-1, 0, 0, 1, 1, 0),
+  3: (-1, 0, 0, -1, 1, 1),
+  4: (1, 0, 0, -1, 0, 1),
+  5: (0, -1, -1, 0, 1, 1),
+  6: (0, -1, 1, 0, 0, 1),
+  7: (0, 1, 1, 0, 0, 0),
+  8: (0, 1, -1, 0, 1, 0),
+}
+
+def exif_turn(im) -> int:
+  """
+  How EXIF says to turn the picture `im`, just opened, to see it upright:
+  `1` for not at all, `2` to `8` as in its table, the sides swapping from `5` on.
+  """
+  try:
+    turn = im.getexif().get(0x0112) if "exif" in im.info else 1 # a TIFF Pillow turns itself
+  except Exception: return 1 # EXIF that does not read turns nothing
+  return turn if turn in range(2, 9) else 1
+
+def seen_size(im) -> tuple[int, int]:
+  """Pixels across and down of the picture `im`, just opened, once a photo is turned upright."""
+  return im.size if exif_turn(im) < 5 else im.size[::-1]
+
+def as_seen(
+  path:str|ImageReader,
+  x:float, y:float,
+  width:float, height:float,
+) -> tuple:
+  """
+  `(picture, matrix)` to draw the raster at `path` as it is seen,
+  in a box of `width` × `height` with its corner at `x`, `y`.
+  The picture is `path`, or a Pillow image for 16 bits of gray, which reportlab clips to white.
+  The matrix turns the unit square of a photo upright, `None` where it stands so already.
+  """
+  picture, turn = path, 1
+  # A file that does not open fails where it is drawn
+  with suppress(Exception), PILImage.open(path) as im:
+    turn = exif_turn(im)
+    if im.mode.startswith("I"): picture = im.convert("I").point(lambda v: v / 256).convert("L")
+  if turn == 1: return picture, None
+  a, b, c, d, e, f = _UPRIGHT[turn]
+  return picture, (a * width, b * height, c * width, d * height, x + e * width, y + f * height)
+
 def draw_image(
   canvas,
   path:str|ImageReader,
   x:float, y:float,
   width:float, height:float,
 ):
-  """Draw image on canvas (coordinates in pt)."""
-  canvas.drawImage(path, x, y, width=width, height=height, mask="auto")
+  """Draw image on canvas (coordinates in pt), a photo upright as the camera was held."""
+  picture, matrix = as_seen(path, x, y, width, height)
+  if picture is not path: picture = ImageReader(picture)
+  if matrix is None:
+    canvas.drawImage(picture, x, y, width=width, height=height, mask="auto")
+    return
+  canvas.saveState()
+  canvas.transform(*matrix)
+  canvas.drawImage(picture, 0, 0, width=1, height=1, mask="auto")
+  canvas.restoreState()
 
 def image_aspect(path:str|os.PathLike) -> float:
   """Width over height of an SVG or raster image as it is drawn, `1.0` when it cannot be read."""
@@ -111,7 +165,7 @@ def image_aspect(path:str|os.PathLike) -> float:
       if drawing is None: return 1.0
       width, height = _svg_size(drawing, (1.0, 1.0))
     else:
-      width, height = ImageReader(path).getSize()
+      with PILImage.open(path) as im: width, height = seen_size(im)
   except Exception:
     return 1.0
   return width / height if height else 1.0

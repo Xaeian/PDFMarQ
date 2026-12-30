@@ -1,5 +1,14 @@
 # Changes `pdfmarq`
 
+## `0.7.3` Pictures
+
+- A diagram, formula or picture left out warns with the reason
+- `MARQ_CACHE_DIR` names the folder drawn diagrams and formulas stay in
+- Documents with many formulas set several times faster
+- Fix: phone photos stand upright
+- Fix: a diagram `mmdc` refuses is no longer sent to mermaid.ink
+- Fix: a missing picture no longer shows its path in the document
+
 ## `0.7.2` Cover, tables
 
 - `legal.md_into` writes a letter or contract after your own pages, such as a cover

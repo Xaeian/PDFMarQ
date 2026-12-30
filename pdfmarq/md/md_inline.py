@@ -15,6 +15,7 @@ from reportlab.graphics.shapes import Drawing, Rect, PolyLine
 from reportlab.lib.colors import Color
 from ..inline import RichSegment
 from . import md_html
+from .md_images import warn_lost_image
 from .openmoji import get_emoji_drawing, split_text_by_emoji
 
 #------------------------------------------------------------------------------------------ Helpers
@@ -224,6 +225,7 @@ class InlineMixin:
             math_baseline_from_bottom_pt=base.size * 0.24,
           ))
         else:
+          warn_lost_image(src, self.resolve_path(src))
           segments.append(RichSegment(
             text=f"[{alt or src}]",
             family=base.family, mode=s.italic_mode,

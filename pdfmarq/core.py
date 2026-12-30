@@ -1,7 +1,7 @@
 # pdfmarq/core.py
 
 """`PDF`, the class every document is drawn through."""
-import random, warnings
+import random
 from contextlib import contextmanager
 from dataclasses import replace
 from importlib.util import find_spec
@@ -19,7 +19,7 @@ from .text import TextMetrics, centred_baseline
 from .tables import TableBuilder, TableData
 from .structure import Metadata, BookmarkManager, LinkManager
 from . import graphics as gfx
-from .warn import caller_level, warn_missing
+from .warn import warn_user, warn_missing
 
 _AT_TOP_MM = 0.5 # a cursor this near the top of a frame stands at its top
 
@@ -656,8 +656,7 @@ class PDF:
       self._cursor = frame.cursor
       self._flow_top = flow_top
     if frame.overflow:
-      warnings.warn(f"content asked for more room than its {width:.1f}x{height:.1f}mm frame holds",
-        RuntimeWarning, stacklevel=caller_level())
+      warn_user(f"content asked for more room than its {width:.1f}x{height:.1f}mm frame holds")
 
   #------------------------------------------------------------------------------------------ Fonts
 

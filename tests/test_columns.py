@@ -549,7 +549,7 @@ def columns_warn_when_they_take_more_pages_than_measured(pdf, monkeypatch):
 
 def a_table_squeezed_in_a_column_points_to_a_wide_group(pdf):
   table = "| Name | Kind | Owner | Repository | Status |\n|---|---|---|---|---|\n" \
-    + "| Markdown | engine | someone | md2paper | maintained |\n"
+    + "| Markdown | engine | someone | example | maintained |\n"
   pdf.columns(3)
   with pytest.warns(RuntimeWarning, match="group wide"):
     MarkdownRenderer(pdf, MarkdownStyle()).render(table)
@@ -797,7 +797,7 @@ def a_block_after_a_waiting_wide_group_waits_behind_it(floated):
 
 def a_table_a_column_cannot_hold_spans_the_page(pdf):
   table = ("| Name | Kind | Owner | Repository | Status |\n|---|---|---|---|---|\n"
-    "| Markdown | engine | someone | md2paper | maintained |\n")
+    "| Markdown | engine | someone | example | maintained |\n")
   with warnings.catch_warnings():
     warnings.simplefilter("error", RuntimeWarning) # no word breaks: the table has the page
     style = MarkdownStyle(columns=2, floats=True) # set as a journal sets a wide table
@@ -840,7 +840,7 @@ def titled():
 def wide_table():
   """A table a column cannot hold, so floating columns set it across the page."""
   def make(mark:str, rows:int=3) -> str:
-    return SQUEEZED + f"| {mark} | engine | someone | md2paper | maintained |\n" * rows
+    return SQUEEZED + f"| {mark} | engine | someone | example | maintained |\n" * rows
   return make
 
 @pytest.fixture
@@ -903,7 +903,7 @@ def a_table_behind_a_waiting_figure_does_not_wait_for_the_end(pdf, render, marks
 
 @needs_pymupdf
 def a_wide_table_taller_than_a_page_keeps_every_row(pdf, render):
-  rows = "".join(f"| Row{k}mark | engine | someone | md2paper | maintained |\n" for k in range(75))
+  rows = "".join(f"| Row{k}mark | engine | someone | example | maintained |\n" for k in range(75))
   md = "\n\n".join(["## Start", TEXT, TEXT, SQUEEZED + rows] + ["Bodymark " + TEXT] * 30) + "\n"
   render(md)
   pages = pdf_page_words(pdf.output_path)

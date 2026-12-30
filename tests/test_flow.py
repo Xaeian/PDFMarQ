@@ -7,7 +7,7 @@ list markers, parts drawn in a style of their own.
 
 import dataclasses
 import pytest
-from pdfmarq import PDF, MM_TO_PT, Align
+from pdfmarq import PDF, MM_TO_PT, Align, inline
 from pdfmarq.inline import (RichSegment, RichText, render_rich, wrap_line_heights, flow_rich,
   split_rich, drop_cap)
 from pdfmarq.md import MarkdownRenderer, MarkdownStyle, top_blocks
@@ -322,6 +322,13 @@ def flow_rich_leaves_the_next_frame_two_lines(tmp_path):
   pdf.cursor(0, pdf.content_height - sum(heights[:-1]) - 0.1) # room for all lines but the last
   flow_rich(pdf, RichText(segs, 60), min_lines=2)
   assert pdf.page_num == 2 and pdf.y == pytest.approx(sum(heights[-2:]))
+
+def flow_rich_wraps_a_text_once_however_many_pages_it_takes(tmp_path, monkeypatch):
+  wraps, wrap = [], inline._wrap_text
+  monkeypatch.setattr(inline, "_wrap_text", lambda *text: wraps.append(1) or wrap(*text))
+  pdf = PDF(str(tmp_path / "f.pdf"))
+  flow_rich(pdf, RichText([RichSegment("word " * 3000, family="Helvetica", size=11)], 100))
+  assert pdf.page_num > 2 and len(wraps) == 1
 
 def split_rich_goes_on_where_the_line_broke(tmp_path):
   pdf = PDF(str(tmp_path / "s.pdf"))

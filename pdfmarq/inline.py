@@ -19,6 +19,7 @@ from .constants import Align, MM_TO_PT
 from .utils import to_mm
 from .fonts import fit_glyphs
 from .text import FIT_EPS_PT, split_word, centred_baseline
+from .warn import warn_user
 
 #------------------------------------------------------------------------------------ Layout ratios
 
@@ -650,8 +651,12 @@ def wrap_line_heights(pdf, text:RichText) -> list[float]:
   """
   if not text.segments: return []
   _, wrapped = _wrap_text(pdf, text)
+  return _line_heights(pdf, text, wrapped.lines)
+
+def _line_heights(pdf, text:RichText, lines:list[list[_Word]]) -> list[float]:
+  """Height (mm) of each of `lines`, which `text` is wrapped into."""
   heights: list[float] = []
-  for line in wrapped.lines:
+  for line in lines:
     if not line:
       heights.append(_empty_line_mm(text.segments, text.line_gap))
       continue
@@ -708,11 +713,19 @@ def render_rich(
   cut where `wrap_line_heights` says the room ends.
   """
   if not text.segments: return 0
+  _, wrapped = _wrap_text(pdf, text)
+  return _draw_lines(pdf, text, wrapped, x_mm, y_mm, first_line, max_lines)
+
+def _draw_lines(
+  pdf, text:RichText, wrapped:_WrapResult,
+  x_mm:float, y_mm:float,
+  first_line:int, max_lines:int|None,
+) -> float:
+  """What `render_rich` draws, from the lines `text` is `wrapped` into."""
   metrics = pdf.metrics
   canvas = pdf.c
   width_mm = text.width_mm
   width_pt = width_mm * MM_TO_PT
-  _, wrapped = _wrap_text(pdf, text)
   lines = wrapped.lines
   last = len(lines) - 1 # the block's own last line, wherever the window falls
   if first_line or max_lines is not None:
@@ -721,11 +734,8 @@ def render_rich(
   # One warning per block: every window shares the same wrap result.
   if wrapped.overflow and not first_line:
     # Too narrow for a single glyph, even after a forced break
-    warnings.warn(
-      f"render_rich: wrap width {width_mm:.1f}mm too narrow for one glyph; "
-      "content extends past the right edge",
-      RuntimeWarning, stacklevel=2,
-    )
+    warn_user(f"render_rich: wrap width {width_mm:.1f}mm too narrow for one glyph; "
+      "content extends past the right edge")
   # Absolute canvas coords for top-left of text block
   x_base_mm = pdf.margin_left + x_mm
   y_top_mm = pdf.page_height - pdf.margin_top - y_mm
@@ -873,7 +883,9 @@ def flow_rich(pdf, text:RichText, x_mm:float=0, min_lines:int=1):
   `min_lines` is the least a frame holds on either side of a break:
   `1` draws whatever fits, `2` keeps a first or last line from standing alone.
   """
-  heights = wrap_line_heights(pdf, text)
+  if not text.segments: return
+  _, wrapped = _wrap_text(pdf, text) # once, however many pages it takes
+  heights = _line_heights(pdf, text, wrapped.lines)
   n = len(heights)
   i = 0
   moved = False # the lines from `i` on took their one step to the next frame
@@ -893,7 +905,7 @@ def flow_rich(pdf, text:RichText, x_mm:float=0, min_lines:int=1):
         used -= sum(heights[i + count - short:i + count])
         count -= short
     y = pdf.y
-    render_rich(pdf, text, x_mm, y, first_line=i, max_lines=count)
+    _draw_lines(pdf, text, wrapped, x_mm, y, i, count)
     pdf.cursor(_in_unit(pdf, x_mm), _in_unit(pdf, y + used))
     i += count
     moved = False

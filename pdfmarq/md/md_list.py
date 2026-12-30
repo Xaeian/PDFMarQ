@@ -8,6 +8,7 @@ from markdown_it.token import Token
 from reportlab.lib.colors import Color
 from reportlab.lib.units import mm as _mm
 from ..inline import RichSegment, RichText, render_rich, measure_extent, wrap_line_heights
+from ..warn import measuring
 from .md_blocks import LIST_LEAD_MM, flow_head
 
 #----------------------------------------------------------------------------------- Item numbering
@@ -118,7 +119,7 @@ class ListMixin:
     # Pre-measure first paragraph so the prefix (number/bullet) isn't orphaned
     # when the item wraps to a new page.
     # `_render_paragraph`'s own break fires too late (after the prefix is already drawn).
-    needed = self._measure_item_first_para(item_tokens, column)
+    with measuring(): needed = self._measure_item_first_para(item_tokens, column)
     page_avail = self.pdf.content_height
     if needed <= page_avail * 0.9 and needed > (page_avail - self.pdf.y):
       self.pdf.next_frame()

@@ -1,19 +1,20 @@
 # pdfmarq/md/mermaid.py
 
 """
-Mermaid diagrams, drawn by the first backend that succeeds:
+Mermaid diagrams, drawn by the first backend at hand:
 
   1. `mmdc` of mermaid-cli, a local program: best quality, fully offline.
-  2. `mermaid.ink`, a public HTTP service.
+  2. `mermaid.ink`, a public HTTP service, only where `mmdc` is not installed.
      **It sends the diagram source to a third party**, and warns once per process.
      `MarkdownStyle(mermaid_remote=False)` or `render_mermaid(remote=False)` turns it off.
-  3. `None` when both failed: the caller falls back to a plain code block.
 
-Output cached to `~/.cache/marq/mermaid/{hash}.png`,
+A diagram that cannot be drawn warns with the reason and gives `None`:
+the caller falls back to a plain code block.
+
+Drawings are kept in `MARQ_CACHE_DIR`, `~/.cache/marq` by default, as `mermaid/{hash}.png`,
 keyed on everything that affects the pixels (source, theme, background, scale, font, cli),
 so a diagram is rendered once per distinct look.
-Writes go through a temp file and an atomic rename;
-a cached PNG that fails to decode is re-rendered.
+A cached PNG that fails to decode is re-rendered.
 
 Usage:
   >>> from pdfmarq.md.mermaid import render_mermaid
@@ -23,98 +24,49 @@ Usage:
 
 __extras__ = ("mermaid", [])
 
-import base64, hashlib, json, os, shutil, subprocess, time, warnings, zlib
-import urllib.parse, urllib.request
+import base64, hashlib, io, json, os, shutil, subprocess, tempfile, time, zlib
+import urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from PIL import Image
+from ..warn import warn_user, warn_once
+from .cache import cache_file, keep, png_size
 
 #-------------------------------------------------------------------------------------------- Cache
 
-# `marq`, not `pdfmarq`: docmarq computes the same key for the same diagram
-# and both packages read each other's entries.
-# Package-private caches (the openmoji checkout) live under `pdfmarq` instead.
-_CACHE_DIR = Path.home() / ".cache" / "marq" / "mermaid"
-
-_MISS = object() # "not in cache", distinct from a cached failure (None)
-_RENDER_CACHE: dict = {} # key → (path, w_pt, h_pt)
-_FAIL_CACHE: dict = {} # key → time.monotonic() of the last failure
+_FAILED: dict = {} # diagram → `time.monotonic()` of its failure, and the reason
 # Failures expire so a transient network error costs one diagram for a minute,
 # not for the life of the process.
 # Matters for long-running servers: connectivity returns, and the diagram has to return with it.
 _FAIL_TTL_S = 60.0
 
-def _ensure_cache():
-  _CACHE_DIR.mkdir(parents=True, exist_ok=True)
-  return _CACHE_DIR
+def _raise_if_failed_lately(diagram:tuple) -> None:
+  """Fail as `diagram` did within the last minute: a layout asks for it many times over."""
+  failed_at, why = _FAILED.get(diagram, (0, ""))
+  if not why: return
+  if time.monotonic() - failed_at < _FAIL_TTL_S: raise RuntimeError(why)
+  _FAILED.pop(diagram, None)
 
 def _cache_key(
   code:str, theme:str, background:str, scale:float,
-  font_family:str = "", font_dir:str = "", cli:str = "",
+  ttf:Path|None, cli:str,
 ) -> str:
   """
   SHA-1 over every input that affects rendering.
-  Different theme, bg, scale, font or cli must produce a different cache file.
-  Font means family *and* directory: the same family name can resolve to a different TTF.
+  Different theme, bg, scale, font file or cli must produce a different cache file.
 
   docmarq builds this payload identically so both packages share entries;
   the field order is part of that contract.
   """
-  payload = (f"{code}\x00{theme}\x00{background}\x00{scale}\x00"
-    f"{font_family}\x00{font_dir}\x00{cli}").encode("utf-8")
-  return hashlib.sha1(payload).hexdigest()[:16]
+  payload = f"{code}\x00{theme}\x00{background}\x00{scale}\x00{ttf or ''}\x00{cli}"
+  return hashlib.sha1(payload.encode("utf-8")).hexdigest()[:16]
 
-def _cache_get(key:str):
-  """Cached result, `None` for a fresh failure, `_MISS` when unknown."""
-  hit = _RENDER_CACHE.get(key)
-  if hit is not None:
-    if Path(hit[0]).exists(): return hit
-    del _RENDER_CACHE[key] # cache file disappeared underneath us
-  failed_at = _FAIL_CACHE.get(key)
-  if failed_at is not None:
-    if time.monotonic() - failed_at < _FAIL_TTL_S: return None
-    del _FAIL_CACHE[key]
-  return _MISS
-
-def _cache_fail(key:str) -> None:
-  _FAIL_CACHE[key] = time.monotonic()
-
-def _tmp_path(out_path:Path) -> Path:
+def _scale_sidecar(path:Path) -> Path:
   """
-  Unique sibling temp path.
-  Rendering straight into the cache name would leave a truncated PNG behind
-  on a crash or a killed subprocess.
+  File beside a cached PNG with the scale it was drawn at, which the pt-per-pixel math needs:
+  mermaid.ink ignores the one asked for,
+  and a later process reads the cache without knowing the backend.
   """
-  return out_path.with_name(f"{out_path.stem}.{os.getpid()}.tmp{out_path.suffix}")
-
-def _valid_png(path:Path) -> bool:
-  """
-  True when `path` holds a PNG that decodes.
-  A corrupt or half-written leftover has to be re-rendered rather than served from cache.
-  """
-  if not path.exists() or path.stat().st_size == 0: return False
-  try:
-    with Image.open(path) as im:
-      im.verify()
-    return True
-  except Exception:
-    return False
-
-def _scale_sidecar(out_path:Path) -> Path:
-  return out_path.with_suffix(".scale")
-
-def _write_scale(out_path:Path, eff_scale:float) -> None:
-  """
-  Record the scale the PNG was actually rendered at.
-
-  The pt-per-pixel math needs the effective scale
-  and the mermaid.ink backend ignores the requested one,
-  so the number has to survive next to the file:
-  a later process reads the cache without knowing the backend.
-  """
-  try:
-    _scale_sidecar(out_path).write_text(str(eff_scale), encoding="utf-8")
-  except Exception:
-    pass # cosmetic: a missing sidecar falls back to the requested scale
+  return path.with_suffix(".scale")
 
 def _read_scale(out_path:Path, default:float) -> float:
   try:
@@ -151,39 +103,37 @@ def _puppeteer_config() -> str|None:
 
 #----------------------------------------------------------------------------- Backend: mermaid-cli
 
-def _try_mmdc(
-  code:str, out_path:Path, *, cli:str, theme:str,
+_TIMEOUT_S = 60
+
+def _draw_mmdc(
+  code:str, *, cli:str, theme:str,
   background:str, scale:float,
-  font_family:str|None = None, font_dir:str|None = None,
-) -> bool:
+  font_family:str|None, ttf:Path|None,
+) -> tuple[bytes, float]:
   """
-  Render via local mermaid-cli. Returns `True` on success.
-  When `font_family`+`font_dir` are set and a matching TTF is found,
-  a temp CSS file with `@font-face` is injected via `--cssFile`.
+  The PNG local mermaid-cli draws and its scale, or `RuntimeError` with its complaint.
+  `ttf`, the file of `font_family`, reaches it as `@font-face` in a temp CSS file.
   """
-  mmdc = shutil.which(cli)
-  if not mmdc: return False
-  in_path = out_path.with_suffix(".mmd")
-  css_path = out_path.with_suffix(".css")
-  try:
-    in_path.write_text(code, encoding="utf-8")
-    cmd = [mmdc, "-i", str(in_path), "-o", str(out_path),
+  with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+    source, png, css = (Path(folder, f"diagram.{kind}") for kind in ("mmd", "png", "css"))
+    source.write_text(code, encoding="utf-8")
+    cmd = [shutil.which(cli), "-i", str(source), "-o", str(png),
       "-t", theme, "-b", background, "-s", str(scale)]
     pp_config = _puppeteer_config()
     if pp_config:
       cmd += ["-p", pp_config]
-    if font_family and font_dir:
-      ttf = _resolve_font_ttf(font_dir, font_family)
-      if ttf is not None:
-        css_path.write_text(_mmdc_css_with_font(ttf, font_family), encoding="utf-8")
-        cmd += ["--cssFile", str(css_path)]
-    result = subprocess.run(cmd, capture_output=True, timeout=60)
-    return result.returncode == 0 and out_path.exists()
-  except Exception:
-    return False
-  finally:
-    in_path.unlink(missing_ok=True)
-    css_path.unlink(missing_ok=True)
+    if ttf is not None:
+      css.write_text(_mmdc_css_with_font(ttf, font_family), encoding="utf-8")
+      cmd += ["--cssFile", str(css)]
+    try:
+      result = subprocess.run(cmd, capture_output=True, timeout=_TIMEOUT_S,
+        encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired:
+      raise RuntimeError(f"`{cli}` took over {_TIMEOUT_S}s") from None
+    if result.returncode == 0 and png.exists(): return png.read_bytes(), scale
+    # `Error: Parse error on line 2:` opens what it says, the rest shows the place and its code
+    said = result.stderr.strip().split("\n")[0] or f"`{cli}` gave no reason"
+    raise RuntimeError(said.strip().removeprefix("Error: ").rstrip(":"))
 
 #----------------------------------------------------------------------------- Backend: mermaid.ink
 
@@ -191,53 +141,38 @@ def _try_mmdc(
 # so the pt-per-pixel math has to use this number and not the requested `scale`.
 _INK_SCALE = 3
 
-_INK_WARNED = False
-
-def _warn_remote_once() -> None:
-  """Warn once per process before any diagram source leaves the machine."""
-  global _INK_WARNED
-  if _INK_WARNED: return
-  _INK_WARNED = True
-  warnings.warn(
-    "mermaid: local `mmdc` not found, falling back to the mermaid.ink public "
-    "HTTP service - the diagram source is sent to a third-party server. "
-    "Install mermaid-cli (npm i -g @mermaid-js/mermaid-cli) to render "
-    "locally, or pass mermaid_remote=False to keep everything offline.",
-    RuntimeWarning, stacklevel=3,
-  )
-
-def _try_mermaid_ink(
-  code:str, out_path:Path, *, theme:str,
-  background:str,
-) -> bool:
+def _draw_ink(code:str, *, theme:str, background:str) -> tuple[bytes, float]:
   """
-  Render via mermaid.ink HTTP service. Returns `True` on success.
+  The PNG the mermaid.ink HTTP service draws and its scale, or `RuntimeError`.
   Internal `scale` is capped at 3 by the API regardless of mmdc setting.
   """
-  _warn_remote_once()
+  warn_once("mermaid.ink", "mermaid: `mmdc` is not installed, so the diagram source is sent "
+    "to mermaid.ink, a public HTTP service; install mermaid-cli "
+    "(npm i -g @mermaid-js/mermaid-cli) to draw here, or pass mermaid_remote=False to stay local")
+  payload = json.dumps({"code": code, "mermaid": {"theme": theme}})
+  deflated = zlib.compress(payload.encode("utf-8"), 9)
+  encoded = base64.urlsafe_b64encode(deflated).decode("ascii").rstrip("=")
+  bg = background.lstrip("#")
+  if bg.lower() == "transparent": bg_param = "!FFFFFF00"
+  elif all(c in "0123456789abcdefABCDEF" for c in bg):
+    bg_param = f"!{bg}"
+  else:
+    bg_param = bg
+  # A named color is the user's own text, quoted before it enters the URL
+  bg_param = urllib.parse.quote(bg_param, safe="!")
+  url = (f"https://mermaid.ink/img/pako:{encoded}"
+    f"?type=png&width=800&scale={_INK_SCALE}&bgColor={bg_param}")
+  req = urllib.request.Request(url, headers={"User-Agent": "pdfmarq"})
   try:
-    payload = json.dumps({"code": code, "mermaid": {"theme": theme}})
-    deflated = zlib.compress(payload.encode("utf-8"), 9)
-    encoded = base64.urlsafe_b64encode(deflated).decode("ascii").rstrip("=")
-    bg = background.lstrip("#")
-    if bg.lower() == "transparent": bg_param = "!FFFFFF00"
-    elif all(c in "0123456789abcdefABCDEF" for c in bg):
-      bg_param = f"!{bg}"
-    else:
-      bg_param = bg
-    # A named color is the user's own text, quoted before it enters the URL
-    bg_param = urllib.parse.quote(bg_param, safe="!")
-    url = (f"https://mermaid.ink/img/pako:{encoded}"
-      f"?type=png&width=800&scale={_INK_SCALE}&bgColor={bg_param}")
-    req = urllib.request.Request(url, headers={"User-Agent": "pdfmarq"})
     with urllib.request.urlopen(req, timeout=15) as resp:
       data = resp.read()
-    if data.startswith(b"\x89PNG"):
-      out_path.write_bytes(data)
-      return True
-  except Exception:
-    pass
-  return False
+  except urllib.error.HTTPError as e:
+    e.close() # an error holds its answer open
+    raise RuntimeError(f"mermaid.ink refused it, {e.code} {e.reason}") from None
+  except OSError as e:
+    raise RuntimeError(f"mermaid.ink did not answer, {e}") from None
+  if not data.startswith(b"\x89PNG"): raise RuntimeError("mermaid.ink sent no picture")
+  return data, _INK_SCALE
 
 #--------------------------------------------------------------------------------------- Public API
 
@@ -263,56 +198,38 @@ def render_mermaid(
     font_dir: Directory holding `<family>/<family>-Regular.ttf`
       (mirrors `FontManager._resolve_path`).
       Skipped when family TTF isn't found.
-    remote: Allow the mermaid.ink HTTP fallback when `mmdc` is unavailable.
+    remote: Allow the mermaid.ink HTTP fallback where `mmdc` is not installed.
       `False` keeps the diagram source on this machine:
       without `mmdc` rendering then gives `None`, and the caller emits a code block.
 
   Returns:
-    `(path, width_pt, height_pt)` on success, `None` when no backend succeeded.
+    `(path, width_pt, height_pt)` on success, `None` with a warning when it cannot be drawn.
     Failures are remembered for a minute, then retried.
   """
   code = code.strip()
   if not code: return None
-  key = _cache_key(code, theme, background, scale,
-    font_family or "", font_dir or "", cli)
-  cached = _cache_get(key)
-  if cached is not _MISS: return cached
-  cache_dir = _ensure_cache()
-  out_path = cache_dir / f"{key}.png"
-  if _valid_png(out_path):
-    eff_scale = _read_scale(out_path, scale)
-  else:
-    out_path.unlink(missing_ok=True) # drop a corrupt leftover
-    tmp = _tmp_path(out_path)
-    if _try_mmdc(code, tmp, cli=cli, theme=theme,
-        background=background, scale=scale,
-        font_family=font_family, font_dir=font_dir):
-      eff_scale = scale
-    elif remote and _try_mermaid_ink(
-        code, tmp, theme=theme, background=background):
-      eff_scale = _INK_SCALE
-    else:
-      tmp.unlink(missing_ok=True)
-      _cache_fail(key)
-      return None
-    try:
-      os.replace(tmp, out_path) # atomic: readers never see a partial file
-    except Exception:
-      tmp.unlink(missing_ok=True)
-      _cache_fail(key)
-      return None
-    _write_scale(out_path, eff_scale)
+  ttf = _resolve_font_ttf(font_dir, font_family) if font_family and font_dir else None
+  key = _cache_key(code, theme, background, scale, ttf, cli)
   try:
-    with Image.open(out_path) as im:
-      px_w, px_h = im.size
-    # Rendered at 96 DPI times the scale really used,
-    # which for `mermaid.ink` is its fixed factor, not the requested one.
-    dpi = 96 * eff_scale
-    w_pt = px_w * 72 / dpi
-    h_pt = px_h * 72 / dpi
-  except Exception:
-    _cache_fail(key)
+    path = cache_file("mermaid", f"{key}.png")
+    size = png_size(path)
+    if size is None:
+      _raise_if_failed_lately((key, remote))
+      if shutil.which(cli):
+        png, drawn_at = _draw_mmdc(code, cli=cli, theme=theme, background=background,
+          scale=scale, font_family=font_family, ttf=ttf)
+      elif remote:
+        png, drawn_at = _draw_ink(code, theme=theme, background=background)
+      else:
+        raise RuntimeError(f"`{cli}` is not installed")
+      with Image.open(io.BytesIO(png)) as im: size = im.size
+      keep(_scale_sidecar(path), str(drawn_at).encode())
+      keep(path, png)
+  except (OSError, RuntimeError, Image.DecompressionBombError) as e:
+    _FAILED.setdefault((key, remote), (time.monotonic(), str(e)))
+    warn_user(f"mermaid diagram `{' '.join(code.split())[:60]}` left as code: {e}")
     return None
-  result = (str(out_path), w_pt, h_pt)
-  _RENDER_CACHE[key] = result
-  return result
+  # Rendered at 96 DPI times the scale really used,
+  # which for `mermaid.ink` is its fixed factor, not the requested one.
+  dpi = 96 * _read_scale(path, scale)
+  return str(path), size[0] * 72 / dpi, size[1] * 72 / dpi

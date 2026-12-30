@@ -13,8 +13,8 @@ from pdfmarq.md import (MarkdownRenderer, MarkdownStyle, top_blocks, metadata_fr
   people, byline)
 from conftest import MARGIN, needs_pymupdf, pdf_words, pdf_faces, pdf_page_words, pdf_text
 
-# Style fields md2paper sets by name from request options (its `_STYLE` and `pdf_style`).
-MD2PAPER_FIELDS = {
+# Style fields set by name in the code of others, which a renamed one breaks
+FIELDS = {
   "body_size", "line_height", "image_max_h", "image_min_dpi", "banner", "banner_compact",
   "sign", "mermaid_theme", "link_root", "link_base", "syntax_theme", "math_font",
   "math_fontset", "font_body", "font_head", "font_mono", "page_number_label",
@@ -28,11 +28,11 @@ def pdf(tmp_path):
 def renderer(pdf):
   return MarkdownRenderer(pdf, MarkdownStyle())
 
-#-------------------------------------------------------------------------------- md2paper contract
+#--------------------------------------------------------------------------------------- Public API
 
-def style_carries_every_md2paper_field():
+def style_keeps_the_names_of_its_fields():
   fields = {f.name for f in dataclasses.fields(PaperStyle)}
-  assert MD2PAPER_FIELDS <= fields, MD2PAPER_FIELDS - fields
+  assert FIELDS <= fields, FIELDS - fields
 
 def md_to_pdf_signature_is_stable():
   params = inspect.signature(md_to_pdf).parameters

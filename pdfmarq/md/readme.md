@@ -25,15 +25,17 @@ pdf.save()
 Packages that lay out pages themselves work in steps:
 
 - `renderer.parse(text)` returns tokens, frontmatter dropped
-- `renderer.index(tokens)` registers heading slugs that `[text](#slug)` links resolve to, once per document before any part is drawn;
+- `renderer.index(tokens)` registers heading slugs that `[text](#slug)` links resolve to and draws all formulas, once per document before any part is drawn;
   `index(tokens, prefix="v2-")` keeps anchors of several documents in one file apart
+- `renderer.draw_formulas(tokens)` draws formulas alone, all in one run of Node, which takes a second to start
 - `renderer.render_tokens(tokens[a:b])` draws any slice into the current frame
 - `renderer.render_tokens(part, style)` sets that part in its own style; heading slugs and equation numbers run on across parts
 - `renderer.render_tokens(part, below=mm)` keeps `mm` free under the last page of a part in columns, for signing lines; each call opens and balances its own columns
 - `MarkdownRenderer.off_page(width, style, base_dir, font_dir)` is the engine on an off-page sheet, measuring parts before they are drawn
 - `renderer.segments(inline, base)` gives `RichSegment`s of an inline token grown from `base`, for text a package draws itself, such as captions
 - `renderer.resolve_path(src)` resolves paths against `base_dir`
-- `renderer.frontmatter_file(fm, key)` gives the file that `key` names in frontmatter, warning when it is missing
+- `renderer.frontmatter_file(fm, key)` gives the file that `key` names in frontmatter, warning when it is missing;
+  `renderer.frontmatter_picture(fm, key)` warns of a picture that does not open as well
 
 Functions of `pdfmarq.md` go with them:
 
@@ -130,7 +132,9 @@ Each font is a separate npm package: `newcm` needs `@mathjax/mathjax-newcm-font`
 Asking for one that is not installed warns and falls back to `newcm`.
 
 `math_fontset` belongs to mathtext and MathJax ignores it.
-MathJax output is scaled so formula x-height matches body text, and rendered SVG is cached in `~/.cache/marq/mathjax/`.
+MathJax output is scaled so formula x-height matches body text.
+Each formula stands alone: `\newcommand`, `\def` or `\label` in one is unknown to the next.
+Formulas neither engine can draw stay in the document as code, with a warning naming the reason.
 
 `PDFMARQ_NODE_MODULES` names the global `node_modules` directory when asking `npm root -g` for it is too slow.
 Deployments usually know this path.
@@ -300,4 +304,9 @@ System tools via npm, **not on PyPI**:
 - `mathjax` + its font for math: `npm install -g mathjax @mathjax/mathjax-newcm-font`.
   Without it formulas fall back to matplotlib, see [Math](#math).
 
-Missing dependencies degrade their feature, never the document: code renders without highlighting, mermaid blocks as fenced code, and formulas matplotlib cannot parse come out as their own source, with a warning.
+Missing dependencies degrade their feature, never the document: code renders without highlighting, and diagrams and formulas come out as their own source, with a warning naming the reason.
+
+## Drawings kept on disk
+
+Drawn diagrams and MathJax formulas stay in `~/.cache/marq`, where the next document finds them, and docmarq reads the same diagrams.
+`MARQ_CACHE_DIR` in the environment names another folder.

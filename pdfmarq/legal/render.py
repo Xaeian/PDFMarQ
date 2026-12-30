@@ -75,7 +75,7 @@ def _into(pdf:PDF, md_text:str, style:LegalStyle, base_dir:str|None, ends:bool):
   fm, _ = split_frontmatter(md_text)
   renderer = MarkdownRenderer(pdf, style, base_dir)
   _footer(pdf, style)
-  side = draw_header(pdf, style, fm, renderer.frontmatter_file(fm, "logo"))
+  side = draw_header(pdf, style, fm, renderer.frontmatter_picture(fm, "logo"))
   tokens = renderer.parse(md_text)
   renderer.index(tokens)
   labels = style.sign_lines()
@@ -279,7 +279,7 @@ def _version(
   renderer = MarkdownRenderer(pdf, style, base_dir)
   tokens = renderer.parse(md_text)
   renderer.index(tokens, prefix=f"v{i + 1}-" if i else "")
-  logo = renderer.frontmatter_file(fm, "logo")
+  logo = renderer.frontmatter_picture(fm, "logo")
   return _Version(style, fm, logo, renderer, tokens, Probe(pdf, style, tokens, base_dir))
 
 def _level(pdf:PDF, count:int, draw):

@@ -8,6 +8,7 @@ Carries the shared PDF validator too.
 import importlib.util, inspect
 from pathlib import Path
 import pytest
+from PIL import Image
 
 def pytest_pycollect_makeitem(collector, name, obj):
   if inspect.isclass(obj): return None # a test class is pytest's own business
@@ -280,3 +281,32 @@ def pdf_offpage_words(path:str) -> list:
   finally:
     doc.close()
   return out
+
+#----------------------------------------------------------------------------------------- Pictures
+
+# How a camera held each way keeps an upright picture, by the EXIF turn it writes down
+_KEPT = {
+  2: Image.Transpose.FLIP_LEFT_RIGHT,
+  3: Image.Transpose.ROTATE_180,
+  4: Image.Transpose.FLIP_TOP_BOTTOM,
+  5: Image.Transpose.TRANSPOSE,
+  6: Image.Transpose.ROTATE_90,
+  7: Image.Transpose.TRANSVERSE,
+  8: Image.Transpose.ROTATE_270,
+}
+
+def photo(path:Path, turn:int):
+  """A picture blue at its top and red at its left, as a camera held `turn` keeps it."""
+  im = Image.new("RGB", (400, 200), "white")
+  im.paste("red", (0, 0, 80, 200))
+  im.paste("blue", (0, 0, 400, 50))
+  if turn > 1: im = im.transpose(_KEPT[turn])
+  exif = Image.Exif()
+  exif[0x0112] = turn
+  im.save(path, exif=exif)
+
+def upright(color_at) -> bool:
+  """True for a `photo` standing upright, `color_at(x, y)` telling its color there, in shares."""
+  seen = ["".join("01"[v > 127] for v in color_at(x, y)[:3])
+    for x, y in ((.5, .1), (.1, .6), (.9, .6), (.5, .9))]
+  return seen == ["001", "100", "111", "111"] # blue on top, red on the left, white elsewhere
